@@ -155,31 +155,28 @@ const SESSION_CORE = (() => {
       console.error('[SESSION] No user logged in');
       return null;
     }
-    
-    // First check localStorage for cached lecturer ID
-    const cachedId = localStorage.getItem('active_lecturer_id');
-    if (cachedId) {
-      return cachedId;
-    }
-    
+
+    // Lecturers always resolve from their own lecs document - never from localStorage
     const lecSnapshot = await firebase.firestore().collection('lecs').where('email', '==', user.email).limit(1).get();
     if (!lecSnapshot.empty) {
-      const lecturer = { id: lecSnapshot.docs[0].id, ...lecSnapshot.docs[0].data() };
-      return lecturer.id;
+      return lecSnapshot.docs[0].id;
     }
-    
+
+    // TAs: their "lecturer ID" is the active lecturer they are operating under
     const taSnapshot = await firebase.firestore().collection('tas').where('email', '==', user.email).limit(1).get();
     if (!taSnapshot.empty) {
       const ta = { id: taSnapshot.docs[0].id, ...taSnapshot.docs[0].data() };
-      const activeLecturerId = localStorage.getItem('active_lecturer_id') || sessionStorage.getItem('active_lecturer_id');
+      // sessionStorage is set fresh on every login/switch - prefer it over localStorage
+      const activeLecturerId = sessionStorage.getItem('active_lecturer_id') || localStorage.getItem('active_lecturer_id');
       if (activeLecturerId) {
         return activeLecturerId;
       }
-      if (ta.lecturers && ta.lecturers.length > 0) {
-        return ta.lecturers[0];
-      }
+      // Fallback: first non-ended lecturer
+      const endedTenures = ta.endedTenures || {};
+      const fallback = (ta.lecturers || []).find(id => !endedTenures[id]);
+      if (fallback) return fallback;
     }
-    
+
     return user.uid;
   }
 
@@ -471,6 +468,32 @@ const SESSION_CORE = (() => {
     if (state.unsubBlk) { state.unsubBlk(); state.unsubBlk = null; }
     if (state.tickTimer) { clearInterval(state.tickTimer); state.tickTimer = null; }
     if (state.refreshInterval) { clearInterval(state.refreshInterval); state.refreshInterval = null; }
+    if (state.unsubActiveSessions) { state.unsubActiveSessions(); state.unsubActiveSessions = null; }
+  }
+
+  // Start a real-time listener for active_sessions for this lecturer/TA.
+  // This keeps the session tab live: when a student checks in the count updates instantly.
+  async function startActiveSessionsListener() {
+    if (state.unsubActiveSessions) return; // already listening
+    const myId = await getCurrentLecturerId();
+    if (!myId) return;
+    state.unsubActiveSessions = firebase.firestore()
+      .collection('active_sessions')
+      .where('lecFbId', '==', myId)
+      .onSnapshot(snapshot => {
+        console.log('[CORE] active_sessions updated, docs:', snapshot.size);
+        // Let session-sessions module re-render if it is currently visible
+        if (typeof SESSION_SESSIONS !== 'undefined' && SESSION_SESSIONS.clearCache) {
+          SESSION_SESSIONS.clearCache();
+        }
+        const activeTab = document.querySelector('#view-lecturer .nav-item.active');
+        if (activeTab && activeTab.getAttribute('data-tab') === 'session') {
+          if (typeof SESSION_SESSIONS !== 'undefined') SESSION_SESSIONS.loadActiveSessions();
+        }
+      }, err => {
+        console.warn('[CORE] active_sessions listener error:', err.message);
+      });
+    console.log('[CORE] Started real-time active_sessions listener for:', myId);
   }
 
   function resetForm() {
@@ -503,6 +526,9 @@ const SESSION_CORE = (() => {
     await Promise.allSettled(promises);
     console.log(`[SESSION] Dashboard preload completed in ${performance.now() - startTime}ms`);
     state.isPreloading = false;
+
+    // Start real-time listener for active sessions so dashboard stays live
+    startActiveSessionsListener().catch(e => console.warn('[CORE] active_sessions listener failed:', e));
   }
 
   async function switchTab(tabName) {
@@ -808,7 +834,8 @@ const SESSION_CORE = (() => {
     clearLecturerCache,
     CACHE_CONFIG,
     getCachedLecturerName,
-    updateCachedLecturerName
+    updateCachedLecturerName,
+    startActiveSessionsListener
   };
 })();
 

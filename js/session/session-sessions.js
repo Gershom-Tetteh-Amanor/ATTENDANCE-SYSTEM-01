@@ -799,50 +799,68 @@ const SESSION_SESSIONS = (() => {
     }
   }
   
+  // Persistent real-time listener for active_sessions — started once, stays alive
+  let activeSessionsUnsubscribe = null;
+
   async function loadActiveSessions() {
     console.log('[SESSION] loadActiveSessions called');
     const container = document.getElementById('active-sessions-list');
     if (!container) return;
-    
-    const now = Date.now();
-    if (activeSessionsCache.length > 0 && (now - lastActiveFetch) < ACTIVE_CACHE_TTL) {
-      renderActiveSessions(activeSessionsCache);
+
+    const user = firebase.auth().currentUser;
+    if (!user) {
+      container.innerHTML = '<div class="att-empty">Please log in</div>';
       return;
     }
-    
-    container.innerHTML = '<div class="att-empty"><i class="fas fa-spinner fa-pulse"></i> Loading active sessions...</div>';
-    
+
+    // Show spinner only on first load (no existing cache)
+    if (activeSessionsCache.length === 0) {
+      container.innerHTML = '<div class="att-empty"><i class="fas fa-spinner fa-pulse"></i> Loading active sessions...</div>';
+    }
+
+    // Only start one listener — avoid duplicate listeners on tab revisit
+    if (activeSessionsUnsubscribe) return;
+
     try {
-      const user = firebase.auth().currentUser;
-      if (!user) {
-        container.innerHTML = '<div class="att-empty">Please log in</div>';
+      const myId = await getEffectiveLecturerId();
+      if (!myId) {
+        container.innerHTML = '<div class="att-empty">Could not resolve your account. Please log out and back in.</div>';
         return;
       }
-      
-      const myId = await getEffectiveLecturerId();
-      
-      const activeSessionsSnapshot = await firebase.firestore().collection('active_sessions')
-        .where('lecFbId', '==', myId)
-        .get();
-      
-      const activeSessions = [];
-      for (const doc of activeSessionsSnapshot.docs) {
-        const sessionData = doc.data();
-        let fullSession = await firebase.firestore().collection('sessions_all').doc(sessionData.id).get();
-        
-        if (fullSession.exists && fullSession.data().active === true) {
-          activeSessions.push({ id: fullSession.id, ...fullSession.data() });
-        }
+
+      // Cancel old polling interval if it exists from a previous session
+      if (window._activeSessionsInterval) {
+        clearInterval(window._activeSessionsInterval);
+        window._activeSessionsInterval = null;
       }
-      
-      activeSessionsCache = activeSessions;
-      lastActiveFetch = now;
-      
-      renderActiveSessions(activeSessions);
-      
-      if (window._activeSessionsInterval) clearInterval(window._activeSessionsInterval);
-      window._activeSessionsInterval = setInterval(() => refreshActiveSessions(), 300000); // 5 minutes
-      
+
+      // Real-time listener: fires immediately and on every change
+      activeSessionsUnsubscribe = firebase.firestore().collection('active_sessions')
+        .where('lecFbId', '==', myId)
+        .onSnapshot(async snapshot => {
+          const activeSessions = [];
+          for (const doc of snapshot.docs) {
+            const sessionData = doc.data();
+            try {
+              const fullSession = await firebase.firestore().collection('sessions_all').doc(sessionData.id || doc.id).get();
+              if (fullSession.exists && fullSession.data().active === true) {
+                activeSessions.push({ id: fullSession.id, ...fullSession.data() });
+              }
+            } catch (e) {
+              console.warn('[SESSION] Could not fetch session details:', e.message);
+            }
+          }
+          activeSessionsCache = activeSessions;
+          lastActiveFetch = Date.now();
+          renderActiveSessions(activeSessions);
+          console.log('[SESSION] active_sessions snapshot updated, count:', activeSessions.length);
+        }, err => {
+          console.warn('[SESSION] active_sessions listener error:', err.message);
+          activeSessionsUnsubscribe = null; // allow retry
+        });
+
+      console.log('[SESSION] Real-time active_sessions listener started for:', myId);
+
     } catch(err) {
       console.error('[SESSION] Load active sessions error:', err);
       container.innerHTML = '<div class="att-empty">Error: ' + escapeHtml(err.message) + '</div>';
@@ -1064,6 +1082,12 @@ const SESSION_SESSIONS = (() => {
   
   return {
     loadActiveSessions,
+    clearCache: () => {
+      activeSessionsCache = [];
+      lastActiveFetch = 0;
+      if (activeSessionsUnsubscribe) { activeSessionsUnsubscribe(); activeSessionsUnsubscribe = null; }
+      if (window._activeSessionsInterval) { clearInterval(window._activeSessionsInterval); window._activeSessionsInterval = null; }
+    },
     endSessionById,
     downloadSessionQR,
     showStartSessionPage,

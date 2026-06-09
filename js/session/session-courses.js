@@ -10,6 +10,7 @@ const SESSION_COURSES = (() => {
   
   // Cache for courses and sessions
   let cachedCourses = new Map();
+  let coursesUnsubscribe = null; // real-time listener handle
   let cachedSessions = new Map();
   let cachedEnrollments = new Map();
   
@@ -362,6 +363,52 @@ const SESSION_COURSES = (() => {
     `;
   }
   
+  function _renderCourseLists(activeCourses, archivedCourses, activeContainer, archivedContainer) {
+    activeCourses.sort((a,b) => (a.code||"").localeCompare(b.code||""));
+    archivedCourses.sort((a,b) => (a.code||"").localeCompare(b.code||""));
+
+    if (!activeContainer) return;
+    if (activeCourses.length === 0) {
+      activeContainer.innerHTML = '<div class="no-rec"><i class="fas fa-inbox"></i> No active courses found for this period.</div>';
+    } else {
+      activeContainer.innerHTML = `<div class="courses-grid">${activeCourses.map(c => `
+        <div class="course-card">
+          <div class="course-header">
+            <span class="course-code"><i class="fas fa-book"></i> ${core().escapeHtml(c.code)}</span>
+            <span class="badge" style="background: var(--teal);"><i class="fas fa-check-circle"></i> Active</span>
+          </div>
+          <div class="course-name">${core().escapeHtml(c.name)}</div>
+          <div class="course-stats">
+            <span><i class="fas fa-users"></i> ${c.enrolledCount || 0} enrolled</span>
+            <span><i class="fas fa-layer-group"></i> Sem ${c.semester || "—"}</span>
+          </div>
+          <div class="course-buttons">
+            <button class="btn btn-warning btn-sm" onclick="SESSION_COURSES.disableCourse('${c.code}', ${c.year}, ${c.semester})"><i class="fas fa-archive"></i> Archive Course</button>
+          </div>
+        </div>
+      `).join("")}</div>`;
+    }
+
+    if (archivedContainer) {
+      if (archivedCourses.length === 0) {
+        archivedContainer.innerHTML = '<div class="no-rec"><i class="fas fa-inbox"></i> No archived courses for this period.</div>';
+      } else {
+        archivedContainer.innerHTML = `<h3><i class="fas fa-archive"></i> Archived Courses</h3><div class="courses-grid">${archivedCourses.map(c => `
+          <div class="course-card" style="opacity: 0.85;">
+            <div class="course-header">
+              <span class="course-code"><i class="fas fa-archive"></i> ${core().escapeHtml(c.code)}</span>
+              <span class="badge" style="background: var(--danger);"><i class="fas fa-archive"></i> Archived</span>
+            </div>
+            <div class="course-name">${core().escapeHtml(c.name)}</div>
+            <div class="course-buttons">
+              <button class="btn btn-teal btn-sm" onclick="SESSION_COURSES.enableCourse('${c.code}', ${c.year}, ${c.semester})"><i class="fas fa-undo-alt"></i> Restore Course</button>
+            </div>
+          </div>
+        `).join("")}</div>`;
+      }
+    }
+  }
+
   async function loadCoursesManagement() {
     const year = document.getElementById('course-year')?.value;
     const semester = document.getElementById('course-semester')?.value;
@@ -380,26 +427,52 @@ const SESSION_COURSES = (() => {
       const myId = await core().getCurrentLecturerId();
       if (!myId) throw new Error('Unable to identify lecturer');
       
-      const coursesSnapshot = await firebase.firestore().collection('courses')
-        .where('lecId', '==', myId)
-        .get();
-      
+      // Cancel previous listener before starting a new one (year/semester changed)
+      if (coursesUnsubscribe) { coursesUnsubscribe(); coursesUnsubscribe = null; }
+
       const yearInt = parseInt(year);
       const semInt = parseInt(semester);
-      
+
+      // Helper: renders both active and archived lists from a snapshot
+      function renderFromSnapshot(snapshot) {
+        const activeCourses = [];
+        const archivedCourses = [];
+        snapshot.forEach(doc => {
+          const course = doc.data();
+          if (course.year === yearInt && course.semester === semInt) {
+            if (course.active === true || course.active === undefined) {
+              activeCourses.push({ id: doc.id, ...course });
+            } else {
+              archivedCourses.push({ id: doc.id, ...course });
+            }
+          }
+        });
+        return { activeCourses, archivedCourses };
+      }
+
+      // Use onSnapshot so the list updates live when courses are added/archived
+      await new Promise((resolve, reject) => {
+        let firstRun = true;
+        coursesUnsubscribe = firebase.firestore().collection('courses')
+          .where('lecId', '==', myId)
+          .onSnapshot(snapshot => {
+            const { activeCourses, archivedCourses } = renderFromSnapshot(snapshot);
+            // Render will happen below; reuse existing render logic
+            _renderCourseLists(activeCourses, archivedCourses, activeContainer, archivedContainer);
+            if (firstRun) { firstRun = false; resolve(); }
+          }, err => {
+            console.warn('[COURSES] listener error:', err.message);
+            if (firstRun) reject(err);
+          });
+      });
+
+      // courses rendered inline by the listener above — skip the old render block
+      return;
+      // ↓ dead code kept for reference, never reached
       const activeCourses = [];
       const archivedCourses = [];
-      
-      coursesSnapshot.forEach(doc => {
-        const course = doc.data();
-        if (course.year === yearInt && course.semester === semInt) {
-          if (course.active === true || course.active === undefined) {
-            activeCourses.push({ id: doc.id, ...course });
-          } else {
-            archivedCourses.push({ id: doc.id, ...course });
-          }
-        }
-      });
+      const coursesSnapshot = { forEach: () => {} }; // stub
+
       
       activeCourses.sort((a,b) => a.code.localeCompare(b.code));
       archivedCourses.sort((a,b) => a.code.localeCompare(b.code));
@@ -690,6 +763,7 @@ const SESSION_COURSES = (() => {
     cachedSessions.clear();
     cachedEnrollments.clear();
     cachedStats = null;
+    if (coursesUnsubscribe) { coursesUnsubscribe(); coursesUnsubscribe = null; }
     console.log('[COURSES] All caches cleared');
   }
   

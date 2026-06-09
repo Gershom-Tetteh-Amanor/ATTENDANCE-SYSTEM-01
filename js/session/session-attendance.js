@@ -1295,9 +1295,41 @@ const SESSION_ATTENDANCE = (() => {
       </div>
       <div id="ta-list-container"><div class="att-empty">No TAs added yet. Send an invite above.</div></div>
     `;
-    await refreshTAList();
+    // Start real-time listener so TA list updates automatically without page refresh
+    const myIdForListener = await core().getCurrentLecturerId();
+    if (myIdForListener) {
+      startTARealtimeListener(myIdForListener);
+    } else {
+      await refreshTAList();
+    }
   }
   
+  // Real-time Firestore listener for TAs - updates the UI automatically when TA data changes
+  let taListUnsubscribe = null;
+
+  function startTARealtimeListener(myId) {
+    if (taListUnsubscribe) {
+      taListUnsubscribe();
+      taListUnsubscribe = null;
+    }
+    taListUnsubscribe = firebase.firestore()
+      .collection('tas')
+      .where('lecturers', 'array-contains', myId)
+      .onSnapshot(snapshot => {
+        const updatedTAs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        tasCache = updatedTAs;
+        lastTAsFetch = Date.now();
+        const container = document.getElementById('ta-list-container');
+        const countElement = document.getElementById('ta-count');
+        if (!container) return;
+        _renderTAList(updatedTAs, countElement, container);
+        console.log('[ATTENDANCE] TA list updated via real-time listener, count:', updatedTAs.length);
+      }, err => {
+        console.warn('[ATTENDANCE] TA real-time listener error:', err.message);
+      });
+    console.log('[ATTENDANCE] Started real-time TA listener for lecturer:', myId);
+  }
+
   async function refreshTAList() {
     const container = document.getElementById('ta-list-container');
     const countElement = document.getElementById('ta-count');
@@ -1313,55 +1345,59 @@ const SESSION_ATTENDANCE = (() => {
       const now = Date.now();
       let allTAs = tasCache;
       if (tasCache.length === 0 || (now - lastTAsFetch) > TAS_CACHE_TTL) {
-        const tasSnapshot = await firebase.firestore().collection('tas').get();
+        // Query only TAs that belong to this lecturer using array-contains (avoids full collection scan)
+        const tasSnapshot = await firebase.firestore().collection('tas')
+          .where('lecturers', 'array-contains', myId)
+          .get();
         allTAs = tasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         tasCache = allTAs;
         lastTAsFetch = now;
       }
+
+      // myTAs is already filtered by the query above
+      const myTAs = allTAs;
       
-      const myTAs = allTAs.filter(ta => ta.lecturers && ta.lecturers.includes(myId));
-      
+      const myId2 = myId; // alias for closure
       const activeTAs = myTAs.filter(ta => {
         const endedTenures = ta.endedTenures || {};
-        return !endedTenures[myId];
+        return !endedTenures[myId2];
       });
-      
-      if (countElement) countElement.textContent = activeTAs.length;
-      
-      if (activeTAs.length === 0) {
-        container.innerHTML = '<div class="no-rec">No active TAs. Send an invite above.</div>';
-        return;
-      }
-      
-      const user = await core().getCurrentUser();
-      const lecturerName = user?.name || 'Your Lecturer';
-      
-      container.innerHTML = `<div class="courses-grid">${activeTAs.map(ta => `
-        <div class="course-card">
-          <div class="course-header">
-            <span class="course-code">${escapeHtml(ta.name || 'Pending Registration')}</span>
-            <span class="badge ${ta.status === 'active' ? 'badge-teal' : 'badge-gray'}">${ta.status === 'active' ? 'Active' : (ta.status === 'suspended' ? 'Suspended' : 'Pending')}</span>
-          </div>
-          <div class="course-name">${escapeHtml(ta.email)}</div>
-          <div class="course-stats">
-            <span>Assigned to: ${escapeHtml(lecturerName)}</span>
-            <span>Role: Teaching Assistant (cannot add other TAs)</span>
-          </div>
-          <div class="course-buttons">
-            ${ta.status === 'suspended' ? 
-              `<button class="btn btn-teal btn-sm" onclick="SESSION_ATTENDANCE.unsuspendTA('${ta.id}')">Unsuspend</button>` :
-              `<button class="btn btn-warning btn-sm" onclick="SESSION_ATTENDANCE.suspendTA('${ta.id}')">Suspend</button>`
-            }
-            <button class="btn btn-danger btn-sm" onclick="SESSION_ATTENDANCE.endTenure('${ta.id}')">End Tenure</button>
-          </div>
-        </div>
-      `).join('')}</div>`;
+
+      _renderTAList(activeTAs, countElement, container);
     } catch(err) {
       console.error('Load TAs error:', err);
       container.innerHTML = `<div class="no-rec">Error: ${escapeHtml(err.message)}</div>`;
     }
   }
   
+  function _renderTAList(activeTAs, countElement, container) {
+    if (countElement) countElement.textContent = activeTAs.length;
+    if (activeTAs.length === 0) {
+      container.innerHTML = '<div class="no-rec">No active TAs. Send an invite above.</div>';
+      return;
+    }
+    container.innerHTML = `<div class="courses-grid">${activeTAs.map(ta => `
+      <div class="course-card">
+        <div class="course-header">
+          <span class="course-code">${escapeHtml(ta.name || 'Pending Registration')}</span>
+          <span class="badge ${ta.status === 'active' ? 'badge-teal' : 'badge-gray'}">${ta.status === 'active' ? 'Active' : (ta.status === 'suspended' ? 'Suspended' : 'Pending')}</span>
+        </div>
+        <div class="course-name">${escapeHtml(ta.email)}</div>
+        <div class="course-stats">
+          <span>Role: Teaching Assistant</span>
+          <span>Joined: ${ta.createdAt ? new Date(ta.createdAt).toLocaleDateString() : '—'}</span>
+        </div>
+        <div class="course-buttons">
+          ${ta.status === 'suspended' ?
+            `<button class="btn btn-teal btn-sm" onclick="SESSION_ATTENDANCE.unsuspendTA('${ta.id}')">Unsuspend</button>` :
+            `<button class="btn btn-warning btn-sm" onclick="SESSION_ATTENDANCE.suspendTA('${ta.id}')">Suspend</button>`
+          }
+          <button class="btn btn-danger btn-sm" onclick="SESSION_ATTENDANCE.endTenure('${ta.id}')">End Tenure</button>
+        </div>
+      </div>
+    `).join('')}</div>`;
+  }
+
   async function suspendTA(taId) {
     const confirmed = await MODAL.confirm('Suspend TA', 'Suspend this TA? They will not be able to access your dashboard.', { confirmCls: 'btn-warning' });
     if (!confirmed) return;
@@ -1540,6 +1576,7 @@ const SESSION_ATTENDANCE = (() => {
     endSessionNow,
     loadTAs,
     refreshTAList,
+    clearCache: () => { tasCache = []; lastTAsFetch = 0; if (taListUnsubscribe) { taListUnsubscribe(); taListUnsubscribe = null; } },
     suspendTA,
     unsuspendTA,
     inviteTA,

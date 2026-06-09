@@ -1064,7 +1064,12 @@ const AUTH = (() => {
       sessionStorage.setItem('active_lecturer_name', lecturer.name);
       sessionStorage.setItem('active_lecturer_email', lecturer.email);
       sessionStorage.setItem('active_lecturer_dept', lecturer.department || '');
-      
+
+      // Clear all module caches so TA sees the new lecturer's fresh data
+      if (typeof SESSION_COURSES !== 'undefined' && SESSION_COURSES.clearCaches) SESSION_COURSES.clearCaches();
+      if (typeof SESSION_ATTENDANCE !== 'undefined' && SESSION_ATTENDANCE.clearCache) SESSION_ATTENDANCE.clearCache();
+      if (typeof SESSION_SESSIONS !== 'undefined' && SESSION_SESSIONS.clearCache) SESSION_SESSIONS.clearCache();
+
       console.log('[AUTH] Switched to lecturer:', lecturer.name);
       
       const currentUser = firebase.auth().currentUser;
@@ -1656,15 +1661,11 @@ const AUTH = (() => {
       const existingTaDoc = await firebase.firestore().collection('tas').doc(uid).get();
       
       if (existingTaDoc.exists) {
-        const existingTa = existingTaDoc.data();
-        const lecturers = existingTa.lecturers || [];
-        if (!lecturers.includes(inviteData.lecturerId)) {
-          lecturers.push(inviteData.lecturerId);
-        }
+        // Use arrayUnion to avoid race condition when two lecturers invite the same TA simultaneously
         await firebase.firestore().collection('tas').doc(uid).update({
           name: name,
           email: email,
-          lecturers: lecturers,
+          lecturers: firebase.firestore.FieldValue.arrayUnion(inviteData.lecturerId),
           status: 'active',
           active: true,
           updatedAt: Date.now(),
@@ -1911,15 +1912,11 @@ const AUTH = (() => {
       const existingTaDoc = await firebase.firestore().collection('tas').doc(uid).get();
       
       if (existingTaDoc.exists) {
-        const existingTa = existingTaDoc.data();
-        const lecturers = existingTa.lecturers || [];
-        if (!lecturers.includes(invite.lecturerId)) {
-          lecturers.push(invite.lecturerId);
-        }
+        // Use arrayUnion to avoid race condition
         await firebase.firestore().collection('tas').doc(uid).update({
           name: name,
           email: email,
-          lecturers: lecturers,
+          lecturers: firebase.firestore.FieldValue.arrayUnion(invite.lecturerId),
           status: 'active',
           active: true,
           updatedAt: Date.now(),
