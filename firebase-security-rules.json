@@ -1,0 +1,136 @@
+{
+  "_comment": "Deploy to Firebase Console > Realtime Database > Rules. These rules are CRITICAL — without them the database is open to the public.",
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "userRoles": {
+      "$uid": {
+        ".read": "$uid === auth.uid",
+        ".write": false
+      }
+    },
+
+    "students": {
+      "$studentId": {
+        ".read": "auth != null && (data.child('firebaseUid').val() === auth.uid || root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'coAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'lecturer' || root.child('userRoles').child(auth.uid).child('role').val() === 'ta')",
+        ".write": "auth != null && (newData.child('firebaseUid').val() === auth.uid || root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin')"
+      }
+    },
+
+    "sessions": {
+      "$sessionId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (data.child('lecFbId').val() === auth.uid || newData.child('lecFbId').val() === auth.uid || root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'coAdmin')",
+        "records": { "$recordId": { ".write": "auth != null" } },
+        "sids": { ".write": "auth != null" },
+        "devs": { ".write": "auth != null" }
+      }
+    },
+
+    "sonicBroadcast": {
+      "$sessionId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (data.child('lecFbId').val() === auth.uid || newData.child('lecFbId').val() === auth.uid || root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'coAdmin')"
+      }
+    },
+
+    "lecs": {
+      ".read": "auth != null",
+      "$lecId": {
+        ".write": "$lecId === auth.uid || root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'coAdmin'"
+      }
+    },
+
+    "tas": {
+      ".read": "auth != null",
+      "$taId": {
+        ".write": "$taId === auth.uid || root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'coAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'lecturer'"
+      }
+    },
+
+    "sa": {
+      ".read": "auth != null && root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin'",
+      ".write": "auth != null && root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin'"
+    },
+
+    "cas": {
+      ".read": "auth != null && (root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'coAdmin')",
+      "$caId": {
+        ".write": "auth != null && (root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin' || $caId === auth.uid)"
+      }
+    },
+
+    "uids": {
+      ".read": "auth != null && (root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'coAdmin')",
+      ".write": "auth != null && (root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'coAdmin')"
+    },
+
+    "courses": {
+      "$lecId": {
+        ".read": "auth != null && ($lecId === auth.uid || root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'coAdmin')",
+        ".write": "auth != null && ($lecId === auth.uid || root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin')"
+      }
+    },
+
+    "enrollments": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+
+    "taInvites": {
+      "$tokenId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+
+    "announcements": {
+      ".read": "auth != null",
+      ".write": "auth != null && (root.child('userRoles').child(auth.uid).child('role').val() === 'lecturer' || root.child('userRoles').child(auth.uid).child('role').val() === 'ta' || root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'coAdmin')"
+    },
+
+    "notifications": {
+      "$role": {
+        "$userId": {
+          ".read": "auth != null && $userId === root.child('userRoles').child(auth.uid).child('entityId').val()",
+          ".write": "auth != null"
+        }
+      }
+    },
+
+    "biometricResets": {
+      "$tokenId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (root.child('userRoles').child(auth.uid).child('role').val() === 'lecturer' || root.child('userRoles').child(auth.uid).child('role').val() === 'ta' || root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin')"
+      }
+    },
+
+    "studentPositions": {
+      "$studentId": {
+        ".read": "auth != null && (root.child('userRoles').child(auth.uid).child('entityId').val() === $studentId || root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin')",
+        ".write": "auth != null && root.child('userRoles').child(auth.uid).child('entityId').val() === $studentId"
+      }
+    },
+
+    "audit_logs": {
+      ".read": "auth != null && root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin'",
+      ".write": "auth != null"
+    },
+
+    "rateLimits": {
+      ".read": false,
+      ".write": "auth != null"
+    },
+
+    "stats": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+
+    "backups": {
+      ".read": "auth != null && (root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'coAdmin')",
+      ".write": "auth != null && (root.child('userRoles').child(auth.uid).child('role').val() === 'superAdmin' || root.child('userRoles').child(auth.uid).child('role').val() === 'coAdmin')"
+    }
+  }
+}

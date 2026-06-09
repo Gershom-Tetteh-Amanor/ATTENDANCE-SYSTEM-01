@@ -1,0 +1,346 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ==================== HELPER FUNCTIONS ====================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isSuperAdmin() {
+      return isAuthenticated() && 
+             request.auth.token.role == 'superAdmin';
+    }
+    
+    function isCoAdmin() {
+      return isAuthenticated() && 
+             request.auth.token.role == 'coAdmin';
+    }
+    
+    function isAdmin() {
+      return isSuperAdmin() || isCoAdmin();
+    }
+    
+    function isLecturer() {
+      return isAuthenticated() && 
+             request.auth.token.role == 'lecturer';
+    }
+    
+    function isTA() {
+      return isAuthenticated() && 
+             request.auth.token.role == 'ta';
+    }
+    
+    function isStudent() {
+      return isAuthenticated() && 
+             request.auth.token.role == 'student';
+    }
+    
+    function isLecturerOrTA() {
+      return isLecturer() || isTA();
+    }
+    
+    function isAdminOrLecturer() {
+      return isAdmin() || isLecturer();
+    }
+    
+    function ownsDocument(userIdField) {
+      return request.auth.uid == resource.data[userIdField];
+    }
+    
+    function hasValidEmailDomain() {
+      return request.auth.token.email != null &&
+             (request.auth.token.email.endsWith('@ug.edu.gh') || 
+              request.auth.token.email.endsWith('@st.ug.edu.gh'));
+    }
+    
+    // Timestamp validation (5 minute window)
+    function isValidTimestamp(timestamp) {
+      let now = request.time.toMillis();
+      let maxAge = 300000; // 5 minutes
+      return (now - timestamp) <= maxAge && (now - timestamp) >= -60000;
+    }
+    
+    // ==================== USERS & ROLES ====================
+    
+    match /users/{userId} {
+      allow read: if isSuperAdmin() || (isAuthenticated() && request.auth.uid == userId);
+      allow write: if isSuperAdmin();
+    }
+    
+    match /userRoles/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || (isAuthenticated() && request.auth.uid == userId);
+    }
+    
+    // ==================== STUDENTS ====================
+    
+    match /students/{studentId} {
+      allow read: if isAdmin() || isLecturerOrTA() || (isStudent() && request.auth.uid == resource.data.firebaseUid);
+      allow create: if isAuthenticated() && request.resource.data.studentId == studentId;
+      allow update: if isAdmin() || (isStudent() && request.auth.uid == resource.data.firebaseUid);
+      allow delete: if isSuperAdmin();
+    }
+    
+    // Student devices subcollection
+    match /students/{studentId}/devices/{deviceId} {
+      allow read, write: if isAdmin() || (isStudent() && request.auth.uid == get(/databases/$(database)/documents/students/$(studentId)).data.firebaseUid);
+    }
+    
+    // ==================== LECTURERS ====================
+    
+    match /lecs/{lecId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.email.endsWith('.ug.edu.gh');
+      allow update: if isAdmin() || (isLecturer() && request.auth.uid == lecId);
+      allow delete: if isSuperAdmin();
+    }
+    
+    // ==================== TEACHING ASSISTANTS ====================
+    
+    match /tas/{taId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && hasValidEmailDomain();
+      allow update: if isAdmin() || isLecturer() || (isTA() && request.auth.uid == taId);
+      allow delete: if isSuperAdmin();
+    }
+    
+    // ==================== CO-ADMINS ====================
+    
+    match /cas/{caId} {
+      allow read: if isAdmin();
+      allow create: if request.auth != null;
+      allow update: if isSuperAdmin();
+      allow delete: if isSuperAdmin();
+    }
+    
+    // ==================== UNIQUE IDs (UIDs) ====================
+    
+    match /uids/{uid} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin();
+      allow delete: if isSuperAdmin();
+    }
+    
+    // ==================== COURSES ====================
+    
+    match /courses/{courseId} {
+      allow read: if isAuthenticated();
+      allow write: if isLecturerOrTA() && request.auth.uid == resource.data.lecId;
+      allow delete: if isSuperAdmin();
+    }
+    
+    // ==================== ENROLLMENTS ====================
+    
+    match /enrollments/{enrollmentId} {
+      allow read: if isAuthenticated();
+      allow create: if isStudent() && request.resource.data.studentId == request.auth.uid;
+      allow update, delete: if isAdmin() || isLecturer();
+    }
+    
+    // ==================== SESSIONS ====================
+    
+    match /sessions_all/{sessionId} {
+      allow read: if resource.data.active == true || isAuthenticated();
+      allow create: if isLecturerOrTA() && request.resource.data.lecFbId == request.auth.uid;
+      allow update: if (isLecturerOrTA() && request.auth.uid == resource.data.lecFbId) || isAdmin();
+      allow delete: if isSuperAdmin();
+    }
+    
+    // Session records (check-ins)
+    match /sessions_all/{sessionId}/records/{recordId} {
+      allow read: if isAuthenticated();
+      allow create: if isStudent() && 
+                       request.resource.data.studentId == request.auth.uid &&
+                       get(/databases/$(database)/documents/sessions_all/$(sessionId)).data.active == true;
+      allow delete: if isSuperAdmin();
+    }
+    
+    // Session check-ins tracking
+    match /sessions_all/{sessionId}/checkins/{studentId} {
+      allow read: if isAuthenticated();
+      allow create: if isStudent() && studentId == request.auth.uid;
+      allow delete: if isSuperAdmin();
+    }
+    
+    // Session devices tracking (prevent multiple devices)
+    match /sessions_all/{sessionId}/devices/{deviceId} {
+      allow read, create: if isStudent();
+    }
+    
+    // Blocked check-ins
+    match /sessions_all/{sessionId}/blocked/{blockedId} {
+      allow read, create: if isAdmin() || isLecturer();
+    }
+    
+    // ==================== ACTIVE SESSIONS ====================
+    
+    match /active_sessions/{sessionId} {
+      allow read: if true;
+      allow create, update: if isLecturerOrTA();
+      allow delete: if isLecturerOrTA() || isAdmin();
+    }
+    
+    // Year-based session shards
+    match /sessions_{year}/{sessionId} {
+      allow read: if resource.data.active == true || isAuthenticated();
+      allow write: if isLecturerOrTA();
+    }
+    
+    // Session archives
+    match /sessions_archive_{year}/{archiveId} {
+      allow read: if isAdmin();
+      allow write: if isSuperAdmin();
+    }
+    
+    // ==================== ANNOUNCEMENTS ====================
+    
+    match /announcements/course/{lecId}/{courseDoc} {
+      allow read: if isAuthenticated();
+      allow write: if isLecturerOrTA() && lecId == request.auth.uid;
+    }
+    
+    match /announcements/department/{department}/{announcementId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    match /announcements/system/announcements/{announcementId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin();
+    }
+    
+    // ==================== NOTIFICATIONS ====================
+    
+    match /notifications/{role}/{userId}/{notificationId} {
+      allow read: if isAuthenticated() && request.auth.uid == userId;
+      allow write: if isAuthenticated();
+    }
+    
+    // Student notifications collection
+    match /student_notifications/{studentId}/items/{notificationId} {
+      allow read: if isAuthenticated() && request.auth.uid == studentId;
+      allow write: if isAuthenticated();
+    }
+    
+    // Lecturer announcements collection
+    match /lecturer_announcements/{announcementId} {
+      allow read: if isAuthenticated();
+      allow write: if isLecturerOrTA();
+    }
+    
+    // ==================== MESSAGES ====================
+    
+    match /messages/course/{lecId}/{courseDoc}/{messageId} {
+      allow read: if isAuthenticated();
+      allow create: if isStudent() || isLecturerOrTA();
+      allow update, delete: if isLecturerOrTA() && lecId == request.auth.uid;
+    }
+    
+    match /messages/department/{department}/{messageId} {
+      allow read, write: if isAdmin();
+    }
+    
+    // ==================== TA INVITES ====================
+    
+    match /taInvites/{inviteKey} {
+      allow read: if true;
+      allow create: if isLecturer();
+      allow update: if isAuthenticated();
+    }
+    
+    // ==================== BIOMETRIC RESETS ====================
+    
+    match /biometricResets/{token} {
+      allow read: if true;
+      allow create: if isLecturer();
+      allow update: if isAuthenticated();
+    }
+    
+    // ==================== BACKUPS ====================
+    
+    match /backups/{backupId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+      allow delete: if isSuperAdmin();
+    }
+    
+    // ==================== ATTENDANCE SUMMARIES ====================
+    
+    match /attendance_summaries/{summaryId} {
+      allow read: if isAuthenticated();
+      allow write: if isLecturer() || isAdmin();
+    }
+    
+    match /student_attendance/{studentId}_{year}_{semester} {
+      allow read: if isAuthenticated();
+      allow write: if isLecturer() || isAdmin();
+    }
+    
+    // ==================== USER TIMETABLES ====================
+    
+    match /user_timetables/{docId} {
+      allow read, write: if isStudent() && docId.startsWith(request.auth.uid);
+    }
+    
+    match /user_study_times/{docId} {
+      allow read, write: if isStudent() && docId.startsWith(request.auth.uid);
+    }
+    
+    // ==================== AUDIT LOGS ====================
+    
+    match /audit_logs/{logId} {
+      allow read: if isSuperAdmin();
+      allow create: if isAuthenticated();
+      allow update, delete: if isSuperAdmin();
+    }
+    
+    match /security_logs/{logId} {
+      allow read: if isSuperAdmin();
+      allow create: if isAuthenticated();
+    }
+    
+    // ==================== SETTINGS ====================
+    
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+    
+    // ==================== ULTRASONIC ====================
+    
+    match /ultrasonic_sessions/{sessionId} {
+      allow read: if true;
+      allow write: if isLecturer();
+    }
+    
+    match /ultrasonic_relays/{relayId} {
+      allow read: if true;
+      allow write: if isStudent() || isLecturer();
+    }
+    
+    // ==================== GEOFENCE VIOLATIONS ====================
+    
+    match /geofence_violations/{violationId} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated();
+    }
+    
+    // ==================== VALIDATION QUEUE ====================
+    
+    match /validation_queue/{validationId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    match /validation_results/{validationId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    // ==================== DEFAULT DENY ====================
+    
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

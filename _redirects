@@ -1,0 +1,12 @@
+# _redirects - Safe version (no redirect loops)
+# Block access to sensitive files (404 responses, not redirects)
+/.env /404 404
+/.git/* /404 404
+/wp-admin/* /404 404
+/phpmyadmin/* /404 404
+/config/* /404 404
+
+# DO NOT add trailing slash redirect - that causes loops!
+
+# SPA fallback — allows direct URL access to reset-password.html etc. on Cloudflare Pages
+/* /index.html 200

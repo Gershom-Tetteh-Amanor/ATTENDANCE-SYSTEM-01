@@ -1,0 +1,82 @@
+# _headers - Complete Security Headers for UG Attendance System
+# Place this file in the root directory of your project
+
+# Apply to all routes
+/*
+  # ==================== CONTENT SECURITY POLICY ====================
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://www.gstatic.com https://browser.sentry-cdn.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: blob:; font-src 'self' data: https://cdnjs.cloudflare.com; connect-src 'self' https://*.firebaseio.com https://*.googleapis.com https://*.cloudfunctions.net https://*.workers.dev https://script.google.com https://api.ipify.org https://ipapi.co https://*.sentry.io; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;
+
+  # ==================== SECURITY HEADERS ====================
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  X-XSS-Protection: 1; mode=block
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=()
+
+  # ==================== HSTS (HTTP Strict Transport Security) ====================
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+
+  # ==================== CORS HEADERS ====================
+  Access-Control-Allow-Origin: https://ug-attendance-system.pages.dev
+  Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS
+  Access-Control-Allow-Headers: Content-Type, X-CSRF-Token, X-Requested-With, Authorization
+  Access-Control-Allow-Credentials: true
+  Access-Control-Max-Age: 86400
+
+  # ==================== CACHE CONTROL ====================
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
+
+# ==================== SPECIFIC ROUTE OVERRIDES ====================
+
+# TA Signup page - allow iframe embedding from same origin
+/ta-signup
+  X-Frame-Options: SAMEORIGIN
+
+# Admin routes - restrict permissions further
+/admin/*
+  Permissions-Policy: geolocation=(), camera=(), microphone=()
+
+# Student dashboard - allow geolocation only
+/student/*
+  Permissions-Policy: geolocation=(self), camera=(), microphone=()
+
+# API routes - stricter CORS
+/api/*
+  Access-Control-Allow-Origin: https://ug-attendance-system.pages.dev
+  Access-Control-Allow-Methods: POST, GET, OPTIONS
+  Access-Control-Allow-Headers: Content-Type, X-CSRF-Token
+  Access-Control-Max-Age: 3600
+
+# Static assets - longer cache
+/*.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.jpg
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.svg
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.ico
+  Cache-Control: public, max-age=31536000, immutable
+
+# HTML files - no cache
+/*.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
+# Service worker - no cache
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+
+# Manifest file
+/manifest.json
+  Cache-Control: public, max-age=3600

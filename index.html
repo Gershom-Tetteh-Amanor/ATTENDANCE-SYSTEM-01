@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover"/>
+  <meta name="description" content="University of Ghana — QR Code Attendance System with Offline Support"/>
+  
+  <!-- Security Headers Meta Tags -->
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+  <meta http-equiv="X-XSS-Protection" content="1; mode=block">
+  <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
+<!--meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://www.gstatic.com https://browser.sentry-cdn.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data:; font-src 'self' data: https://cdnjs.cloudflare.com; connect-src 'self' https://*.firebaseio.com https://*.googleapis.com https://*.cloudfunctions.net https://api.ipify.org; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"-->
+  
+  <!-- Cache Control Meta Tags - Force fresh loads -->
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  
+  <meta name="theme-color" id="theme-color-meta" content="#003087"/>
+  <meta name="app-version" content="v10">
+  
+  <title>UG QR Attendance System</title>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="icon" type="image/png" href="uo_ghana.png">
+  <link rel="apple-touch-icon" href="uo_ghana.png">
+
+  <!-- Preload Critical Resources -->
+  <link rel="preconnect" href="https://www.gstatic.com">
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+  <link rel="preconnect" href="https://*.firebaseio.com">
+  <link rel="dns-prefetch" href="https://www.gstatic.com">
+  <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
+  <link rel="dns-prefetch" href="https://*.firebaseio.com">
+
+  <!-- Preload Critical CSS -->
+  <link rel="preload" as="style" href="css/main.css?v=10">
+  <link rel="preload" as="style" href="css/components.css?v=10">
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- CSS files with versioning -->
+  <link rel="stylesheet" href="css/main.css?v=10"/>
+  <link rel="stylesheet" href="css/components.css?v=10"/>
+  <link rel="stylesheet" href="css/dark.css?v=10"/>
+  <link rel="stylesheet" href="css/responsive.css?v=10"/>
+  <link rel="stylesheet" href="css/sonic.css?v=10"/>
+
+  <!-- Critical inline styles -->
+  <style>
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      min-height: calc(100vh - 60px);
+    }
+    
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 24px 0;
+      height: calc(100vh - 60px);
+      position: sticky;
+      top: 60px;
+      overflow-y: auto;
+    }
+    
+    .main-content {
+      padding: 24px 32px;
+    }
+    
+    .message-input-area {
+      display: flex;
+      gap: 12px;
+      width: 100%;
+      align-items: center;
+    }
+    
+    .message-input-area .fi {
+      flex: 1;
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 15px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border2);
+      background: var(--surface);
+      color: var(--text);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    
+    .message-input-area .fi:focus {
+      outline: none;
+      border-color: var(--ug);
+      box-shadow: 0 0 0 3px rgba(0, 48, 135, 0.1);
+    }
+    
+    .message-input-area .btn {
+      padding: 14px 28px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-weight: 600;
+      border-radius: 10px;
+    }
+    
+    .sync-status-bar {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1000;
+    }
+    
+    .sync-status-bar button {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 8px 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      transition: all 0.2s;
+    }
+    
+    .sync-status-bar button:hover {
+      background: var(--surface2);
+      transform: scale(1.02);
+    }
+    
+    .sync-badge {
+      background: var(--danger);
+      color: white;
+      border-radius: 50%;
+      padding: 2px 6px;
+      font-size: 10px;
+      font-weight: bold;
+    }
+    
+    /* TA Invite Standalone Styles */
+    .ta-invite-container {
+      max-width: 550px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .ta-invite-card {
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 30px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+      border: 1px solid var(--border);
+    }
+    .hidden { display: none !important; }
+    
+    /* Toggle Switch Styles for Backup */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 50px;
+      height: 24px;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #ccc;
+      transition: 0.3s;
+      border-radius: 24px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+    input:checked + .slider {
+      background-color: var(--teal);
+    }
+    input:checked + .slider:before {
+      transform: translateX(26px);
+    }
+    .status-success { color: var(--teal); font-weight: 600; }
+    .status-failed { color: var(--danger); font-weight: 600; }
+    
+    .loading-spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 0.8s linear infinite;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    /* Password Requirements Styles */
+    .password-requirements {
+      transition: all 0.2s ease;
+      border-left: 3px solid var(--ug);
+    }
+    
+    .password-requirements div {
+      transition: all 0.2s ease;
+    }
+    
+    .password-requirements i.fa-check-circle {
+      font-size: 12px;
+    }
+    
+    .password-strength {
+      font-size: 11px;
+    }
+    
+    /* Password match status */
+    #password-match-status,
+    #ls-password-match-status,
+    #ta-password-match-status {
+      font-size: 11px;
+      margin-top: 5px;
+    }
+    
+    @media (max-width: 768px) {
+      .dashboard-grid { display: block !important; }
+      .sidebar {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 280px !important;
+        height: 100vh !important;
+        z-index: 1001 !important;
+        transform: translateX(-100%) !important;
+        transition: transform 0.3s ease !important;
+        padding-top: 70px !important;
+      }
+      .sidebar.open { transform: translateX(0) !important; }
+      .main-content { width: 100% !important; padding: 16px !important; }
+      .hamburger-btn {
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        background: none;
+        border: none;
+        font-size: 24px;
+        color: white;
+        cursor: pointer;
+        padding: 8px 12px;
+        margin-right: 10px;
+        border-radius: 8px;
+      }
+      .hamburger-btn:hover { background: rgba(255, 255, 255, 0.15); }
+      .sidebar-overlay {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        background: rgba(0, 0, 0, 0.5) !important;
+        z-index: 1000 !important;
+        display: none !important;
+        cursor: pointer !important;
+      }
+      .sidebar-overlay.open { display: block !important; }
+      .role-cards { display: flex !important; flex-wrap: wrap !important; justify-content: center !important; gap: 10px !important; }
+      .role-card { width: calc(50% - 10px) !important; min-width: 140px !important; max-width: 160px !important; padding: 16px 12px !important; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 12px !important; }
+      .courses-grid { grid-template-columns: 1fr !important; }
+      .message-card { margin-bottom: 12px !important; }
+      .message-header { flex-direction: column !important; align-items: flex-start !important; }
+      .notification-panel {
+        position: fixed !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        width: calc(100% - 20px) !important;
+        top: 70px !important;
+        right: auto !important;
+        max-height: 70vh !important;
+      }
+      .message-input-area { flex-direction: column; gap: 10px; }
+      .message-input-area .fi { width: 100%; padding: 12px 14px; }
+      .message-input-area .btn { width: 100%; padding: 12px; }
+      .sync-status-bar { bottom: 10px; right: 10px; }
+      .sync-status-bar button { padding: 6px 12px; font-size: 12px; }
+      .ta-invite-card { padding: 20px; }
+    }
+    
+    @media (min-width: 769px) { .hamburger-btn { display: none !important; } }
+    
+    .message-card { transition: transform 0.2s, box-shadow 0.2s; }
+    .message-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
+    
+    .notification-panel {
+      position: fixed;
+      top: 70px;
+      right: 20px;
+      width: 380px;
+      max-height: 500px;
+      background: var(--surface);
+      border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--border);
+      z-index: 1004;
+      display: none;
+      overflow: hidden;
+      flex-direction: column;
+    }
+    .notification-panel.open { display: flex !important; }
+    .notification-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .notification-header h4 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ug); }
+    .mark-all-read {
+      background: none;
+      border: none;
+      color: var(--teal);
+      cursor: pointer;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .mark-all-read:hover { background: var(--teal-s); }
+    .notification-list { flex: 1; overflow-y: auto; max-height: 450px; }
+    .notification-item {
+      position: relative;
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.2s;
+      padding-right: 40px;
+    }
+    .notification-item:hover { background: var(--surface2); }
+    .notification-item.unread { background: var(--ug-l); border-left: 3px solid var(--ug); }
+    .notification-danger { border-left: 3px solid var(--danger); }
+    .notification-warning { border-left: 3px solid var(--amber); }
+    .notification-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; color: var(--text); }
+    .notification-message { font-size: 12px; color: var(--text2); margin-bottom: 4px; line-height: 1.4; }
+    .notification-course, .notification-sender { font-size: 10px; color: var(--text4); margin-top: 2px; }
+    .notification-time { font-size: 10px; color: var(--text4); }
+    .delete-notif {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--text4);
+      padding: 4px;
+      border-radius: 4px;
+    }
+    .delete-notif:hover { background: var(--danger-s); color: var(--danger); }
+    
+    .notification-wrapper { position: relative; display: inline-flex; align-items: center; }
+    .notification-bell {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 20px;
+      padding: 8px;
+      border-radius: 50%;
+      transition: background 0.2s;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .notification-bell:hover { background: rgba(255, 255, 255, 0.15); }
+    .notification-badge {
+      position: absolute;
+      top: -2px;
+      right: -5px;
+      background: #d42b2b;
+      color: white;
+      font-size: 10px;
+      font-weight: bold;
+      padding: 2px 6px;
+      border-radius: 20px;
+      min-width: 18px;
+      text-align: center;
+      display: none;
+    }
+    @keyframes bellShake {
+      0%, 100% { transform: rotate(0); }
+      25% { transform: rotate(15deg); }
+      75% { transform: rotate(-15deg); }
+    }
+    .profile-modal-container { max-height: 70vh; overflow-y: auto; }
+  </style>
+  
+  <!-- Firebase Libraries -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-functions-compat.js"></script>
+
+<!-- Sentry Error Tracking -->
+<script src="https://browser.sentry-cdn.com/10.56.0/bundle.min.js" crossorigin="anonymous"></script>
+<script>
+  Sentry.init({
+    dsn: 'https://b203f03d5cf10ccc82fcff342d7e40f4@o4511526804520960.ingest.de.sentry.io/4511526822346832',
+    environment: 'production',
+    tracesSampleRate: 0.1,
+    beforeSend(event) {
+      // Remove sensitive data before sending
+      if (event.request && event.request.headers) {
+        delete event.request.headers['Authorization'];
+      }
+      return event;
+    }
+  });
+  console.log('[Sentry] Error tracking initialized');
+</script>
+
+  
+  <script src="js/config-firestore.js?v=10"></script>
+  <!-- ==================== GLOBAL CACHE SYSTEM (LOAD EARLY) ==================== -->
+  <script src="js/cache-system.js?v=10"></script>
+  <!-- Cache manager -->
+  <script src="js/cache-manager.js?v=10"></script>
+
+  <!-- External Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <!-- ==================== DEPARTMENTS MODULE ==================== -->
+  <script src="js/departments.js?v=10"></script>
+
+  <script>
+    (function() {
+      console.log('[CRITICAL] Checking for TA invite...');
+      
+      const urlParams = new URLSearchParams(window.location.search);
+      let inviteKey = urlParams.get('invite');
+      
+      if (!inviteKey) {
+        const hash = window.location.hash;
+        if (hash && hash.includes('invite=')) {
+          const match = hash.match(/invite=([^&]+)/);
+          if (match && match[1]) {
+            inviteKey = match[1];
+            console.log('[CRITICAL] Found invite in hash:', inviteKey);
+          }
+        }
+      }
+      
+      console.log('[CRITICAL] Invite key:', inviteKey);
+      
+      if (inviteKey) {
+        sessionStorage.setItem('pending_ta_invite', inviteKey);
+        console.log('[CRITICAL] Stored invite in sessionStorage:', inviteKey);
+        
+        if (!window.location.search.includes('invite=') && window.location.hash !== '#ta-signup') {
+          const newUrl = window.location.pathname + '?invite=' + inviteKey;
+          console.log('[CRITICAL] Redirecting to:', newUrl);
+          window.location.href = newUrl;
+          return;
+        }
+      }
+      
+      const pendingInvite = sessionStorage.getItem('pending_ta_invite');
+      if (pendingInvite && !inviteKey) {
+        inviteKey = pendingInvite;
+        console.log('[CRITICAL] Using pending invite from sessionStorage:', inviteKey);
+      }
+      
+      if (inviteKey) {
+        console.log('[CRITICAL] INVITE DETECTED - Will show invite handler');
+        window.__TA_INVITE_MODE__ = true;
+        window.__TA_INVITE_KEY__ = inviteKey;
+        sessionStorage.removeItem('pending_ta_invite');
+      }
+    })();
+  </script>
+</head>
+<body>
+
+<!-- Service worker disabled to prevent automatic reloads -->
+<script>
+(function() {
+  console.log('[App] Service worker auto-reload disabled');
+})();
+</script>
+
+<noscript>
+  <div style="padding:40px;text-align:center;font-family:sans-serif">
+    <h2 style="color:#003087">UG QR Attendance System</h2>
+    <p style="margin-top:12px;color:#444">JavaScript must be enabled to use this app.</p>
+  </div>
+</noscript>
+
+<div id="load-error" style="display:none;padding:24px;background:#fcebeb;border-bottom:2px solid #f09595;font-family:sans-serif;font-size:14px;color:#791f1f">
+  <i class="fas fa-exclamation-triangle"></i> <strong>A required library failed to load.</strong> Please refresh the page.
+</div>
+
+<!-- MODAL -->
+<div id="modal-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="modal-box">
+    <div id="modal-icon" class="modal-icon"></div>
+    <div id="modal-title" class="modal-title"></div>
+    <div id="modal-msg" class="modal-msg"></div>
+    <input id="modal-input" type="text" class="modal-inp fi" style="display:none" placeholder=""/>
+    <div id="modal-actions" class="modal-actions"></div>
+  </div>
+</div>
+
+<!-- BANNERS -->
+<div id="offline-bar" class="sys-banner banner-warn" style="display:none"><i class="fas fa-wifi"></i> You are offline — Check-ins will be saved and synced when you reconnect.</div>
+<div id="demo-bar" class="sys-banner banner-demo" style="display:none"><i class="fas fa-exclamation-triangle"></i> <strong>Demo mode</strong> — Firebase not configured.</div>
+
+<!-- Sync Status Bar -->
+<div id="sync-status-bar" class="sync-status-bar" style="display: none;">
+  <button onclick="showSyncStatus()">
+    <i class="fas fa-sync-alt"></i>
+    <span id="sync-badge" class="sync-badge" style="display: none;">0</span>
+  </button>
+</div>
+
+<!-- ==================== TA INVITE HANDLER ==================== -->
+<div id="ta-invite-handler" style="display: none;">
+  <div class="ta-invite-container">
+    <div class="ta-invite-card">
+      <div class="auth-logo">
+        <img src="uo_ghana.png" alt="University of Ghana" class="auth-ug-logo" loading="lazy" onerror="this.style.display='none'">
+      </div>
+      <h2 class="auth-title" id="ta-signup-title">Teaching Assistant Invitation</h2>
+      <p class="auth-sub" id="ta-signup-sub">Loading your invitation...</p>
+      
+      <div id="ta-loading" style="text-align: center; padding: 30px;">
+        <i class="fas fa-spinner fa-pulse" style="font-size: 32px; color: var(--ug);"></i>
+        <p style="margin-top: 10px;">Verifying your invitation...</p>
+      </div>
+      
+      <div id="ta-error" style="display: none; text-align: center;">
+        <div style="font-size: 48px; margin-bottom: 10px;"><i class="fas fa-exclamation-triangle" style="color: var(--danger);"></i></div>
+        <h3 style="color: var(--danger);" id="ta-error-title">Error</h3>
+        <p id="ta-error-message">Something went wrong.</p>
+        <button class="btn btn-ug" onclick="APP.goToLanding()">Go to Home</button>
+      </div>
+      
+      <div id="existing-ta-panel" style="display: none;">
+        <div class="inner-panel" style="margin-bottom: 20px; background: var(--teal-s); border-left: 4px solid var(--teal);">
+          <div style="display: flex; align-items: center; gap: 15px;">
+            <div style="font-size: 48px;"><i class="fas fa-user-check" style="color: var(--teal);"></i></div>
+            <div>
+              <strong>You already have a TA account!</strong><br>
+              <span id="existing-ta-name" style="font-size: 13px;">Loading...</span>
+            </div>
+          </div>
+        </div>
+        <div class="inner-panel" style="margin-bottom: 20px; text-align: center;">
+          <div style="font-size: 48px; margin-bottom: 10px;"><i class="fas fa-chalkboard-user"></i></div>
+          <h3 id="invite-lecturer" style="color: var(--ug);">Lecturer Name</h3>
+          <p id="invite-dept" style="color: var(--text3);">Department</p>
+        </div>
+        <div class="field">
+          <label class="fl"><i class="fas fa-envelope"></i> Your Email (verified)</label>
+          <input type="email" id="existing-ta-email" class="fi" readonly style="background: var(--surface2);">
+        </div>
+        <div class="field">
+          <label class="fl"><i class="fas fa-lock"></i> Confirm Password</label>
+          <div class="pw">
+            <input type="password" id="existing-ta-password" class="fi" placeholder="Enter your password to confirm">
+            <button class="eye" onclick="UI.tgEye('existing-ta-password',this)"><i class="fas fa-eye"></i></button>
+          </div>
+        </div>
+        <div style="display: flex; gap: 15px; margin-top: 20px;">
+          <button class="btn btn-ug" id="accept-invite-btn" style="flex: 1; padding: 14px;"><i class="fas fa-check-circle"></i> Accept Invitation</button>
+          <button class="btn btn-danger" id="decline-invite-btn" style="flex: 1; padding: 14px;"><i class="fas fa-times-circle"></i> Decline</button>
+        </div>
+      </div>
+      
+      <div id="new-ta-panel" style="display: none;">
+        <div class="inner-panel" style="margin-bottom: 20px; background: var(--amber-s); border-left: 4px solid var(--amber);">
+          <div style="display: flex; align-items: center; gap: 15px;">
+            <div style="font-size: 48px;"><i class="fas fa-user-plus"></i></div>
+            <div>
+              <strong>You've been invited to become a Teaching Assistant!</strong><br>
+              <span id="new-invite-lecturer">Complete the form below to create your account.</span>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label class="fl"><i class="fas fa-qrcode"></i> Invite Code</label>
+          <input type="text" id="new-ts-code" class="fi code-center" readonly style="background: var(--surface2); font-weight: bold;">
+        </div>
+        <div class="two-col">
+          <div class="field">
+            <label class="fl"><i class="fas fa-user"></i> Full Name</label>
+            <input type="text" id="new-ts-name" class="fi" placeholder="Your full name">
+          </div>
+          <div class="field">
+            <label class="fl"><i class="fas fa-envelope"></i> Email</label>
+            <input type="email" id="new-ts-email" class="fi" placeholder="your@email.com">
+          </div>
+        </div>
+        
+        <!-- TA Password Section with Requirements -->
+        <div class="field">
+          <label class="fl"><i class="fas fa-lock"></i> Create Password</label>
+          <div class="pw">
+            <input type="password" id="new-ts-pass" class="fi" placeholder="Create a strong password" oninput="PASSWORD_UI.validateTAPassword()">
+            <button class="eye" onclick="UI.tgEye('new-ts-pass',this)"><i class="fas fa-eye"></i></button>
+          </div>
+          <div class="password-requirements" id="ta-password-requirements" style="margin-top: 8px; font-size: 12px; background: var(--surface2); padding: 10px; border-radius: 8px;">
+            <div style="margin-bottom: 6px; font-weight: 600;"><i class="fas fa-shield-alt"></i> Password must have:</div>
+            <div id="ta-req-length" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least 8 characters</div>
+            <div id="ta-req-upper" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one uppercase letter (A-Z)</div>
+            <div id="ta-req-lower" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one lowercase letter (a-z)</div>
+            <div id="ta-req-number" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one number (0-9)</div>
+            <div id="ta-req-special" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one special character (!@#$%^&*)</div>
+          </div>
+          <div id="ta-password-strength" style="margin-top: 8px;"></div>
+        </div>
+        
+        <div class="field">
+          <label class="fl"><i class="fas fa-check-circle"></i> Confirm Password</label>
+          <div class="pw">
+            <input type="password" id="new-ts-pass2" class="fi" placeholder="Confirm your password" oninput="PASSWORD_UI.validateTAPasswordMatch()">
+            <button class="eye" onclick="UI.tgEye('new-ts-pass2',this)"><i class="fas fa-eye"></i></button>
+          </div>
+          <div id="ta-password-match-status" style="font-size: 11px; margin-top: 5px;"></div>
+        </div>
+        
+        <div id="ts-alert" class="alert" style="display: none;"></div>
+        <button class="btn btn-ug" id="create-ta-btn" style="width: 100%; padding: 14px;"><i class="fas fa-user-plus"></i> Create TA Account</button>
+      </div>
+      
+      <div class="auth-link" style="margin-top: 20px; text-align: center;">
+        <a href="#" onclick="APP.goToLanding(); return false;"><i class="fas fa-arrow-left"></i> Back to Home</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== LANDING ==================== -->
+<div class="view center" id="view-landing">
+  <div class="land-wrap">
+    <img src="uo_ghana.png" alt="University of Ghana" class="ug-logo" loading="lazy" onerror="this.style.display='none'">
+    <h1 class="land-title">QR Attendance System</h1>
+    <p class="land-sub">University of Ghana, Legon</p>
+    <div class="role-cards">
+      <div class="role-card" onclick="APP.goTo('lec-login')"><div class="role-icon"><i class="fas fa-chalkboard-user"></i></div><div class="role-name">Lecturer</div><div class="role-desc">Sign in to manage sessions</div></div>
+      <div class="role-card" onclick="APP.goTo('student-login')"><div class="role-icon"><i class="fas fa-user-graduate"></i></div><div class="role-name">Student Portal</div><div class="role-desc">View attendance and check in</div></div>
+      <div class="role-card" onclick="APP.goTo('admin-login')" style="border-style:dashed"><div class="role-icon"><i class="fas fa-shield-alt"></i></div><div class="role-name">Admin</div><div class="role-desc">Admin and co-admin portal</div></div>
+    </div>
+    <button class="theme-fab" onclick="THEME.toggle()" title="Toggle dark/light mode"><i class="fas fa-moon"></i></button>
+  </div>
+</div>
+
+<!-- ==================== STUDENT LOGIN ==================== -->
+<div class="view center" id="view-student-login">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <img src="uo_ghana.png" alt="University of Ghana" class="auth-ug-logo" loading="lazy" onerror="this.style.display='none'">
+    </div>
+    <h2 class="auth-title">Student Portal</h2>
+    <p class="auth-sub">Sign in with your Email and Password</p>
+    <div class="alert" id="sl-alert"></div>
+    <div class="field"><label class="fl"><i class="fas fa-envelope"></i> Email Address</label><input type="email" id="sl-email" class="fi" placeholder="student@st.ug.edu.gh"/></div>
+    <div class="field"><label class="fl"><i class="fas fa-lock"></i> Password</label><div class="pw"><input type="password" id="sl-pass" class="fi" placeholder="Your password" onkeydown="if(event.key==='Enter')AUTH.studentLogin()"/><button class="eye" onclick="UI.tgEye('sl-pass',this)"><i class="fas fa-eye"></i></button></div></div>
+    <button class="btn btn-ug" id="sl-btn" onclick="AUTH.studentLogin()"><i class="fas fa-sign-in-alt"></i> Sign in</button>
+    <div class="auth-link">Don't have an account? <a href="#" onclick="APP.goTo('student-signup');return false">Register now</a></div>
+    <div class="auth-link"><a href="#" onclick="AUTH.showForgotPassword('sl-alert');return false"><i class="fas fa-key"></i> Forgot password?</a></div>
+    <div class="auth-link mt-12"><a href="#" onclick="APP.goTo('landing');return false"><i class="fas fa-arrow-left"></i> Back</a></div>
+  </div>
+</div>
+
+<!-- ==================== STUDENT SIGNUP ==================== -->
+<div class="view center" id="view-student-signup">
+  <div class="auth-card wide">
+    <div class="auth-logo">
+      <img src="uo_ghana.png" alt="University of Ghana" class="auth-ug-logo" loading="lazy" onerror="this.style.display='none'">
+    </div>
+    <h2 class="auth-title">Student Registration</h2>
+    <p class="auth-sub">Create your account to track attendance</p>
+    
+    <div class="alert" id="ss-alert"></div>
+    
+    <div class="field">
+      <label class="fl"><i class="fas fa-id-card"></i> Student ID</label>
+      <input type="text" id="ss-id" class="fi" placeholder="e.g., 10967696" oninput="this.value=this.value.toUpperCase()"/>
+      <p class="note" style="font-size: 10px;">7-10 digits (numbers only)</p>
+    </div>
+    
+    <div class="field">
+      <label class="fl"><i class="fas fa-user"></i> Full Name</label>
+      <input type="text" id="ss-name" class="fi" placeholder="Your full name"/>
+    </div>
+    
+    <div class="field">
+      <label class="fl"><i class="fas fa-envelope"></i> UG Email</label>
+      <input type="email" id="ss-email" class="fi" placeholder="student@st.ug.edu.gh"/>
+      <p class="note" style="font-size: 10px;">Use your official UG email (@st.ug.edu.gh or @ug.edu.gh)</p>
+    </div>
+    
+    <!-- Student Password Section with Requirements -->
+    <div class="field">
+      <label class="fl"><i class="fas fa-lock"></i> Create Password</label>
+      <div class="pw">
+        <input type="password" id="ss-pass" class="fi" placeholder="Create a strong password" oninput="PASSWORD_UI.validateStudentPassword()"/>
+        <button class="eye" type="button" onclick="UI.tgEye('ss-pass',this)"><i class="fas fa-eye"></i></button>
+      </div>
+      <div class="password-requirements" id="password-requirements" style="margin-top: 8px; font-size: 12px; background: var(--surface2); padding: 10px; border-radius: 8px;">
+        <div style="margin-bottom: 6px; font-weight: 600;"><i class="fas fa-shield-alt"></i> Password must have:</div>
+        <div id="req-length" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least 8 characters</div>
+        <div id="req-upper" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one uppercase letter (A-Z)</div>
+        <div id="req-lower" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one lowercase letter (a-z)</div>
+        <div id="req-number" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one number (0-9)</div>
+        <div id="req-special" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one special character (!@#$%^&*)</div>
+      </div>
+      <div id="password-strength" class="password-strength" style="margin-top: 8px;"></div>
+    </div>
+    
+    <div class="field">
+      <label class="fl"><i class="fas fa-check-circle"></i> Confirm Password</label>
+      <div class="pw">
+        <input type="password" id="ss-pass2" class="fi" placeholder="Confirm your password" oninput="PASSWORD_UI.validateStudentPasswordMatch()"/>
+        <button class="eye" type="button" onclick="UI.tgEye('ss-pass2',this)"><i class="fas fa-eye"></i></button>
+      </div>
+      <div id="password-match-status" style="font-size: 11px; margin-top: 5px;"></div>
+    </div>
+    
+    <button class="btn btn-ug" id="ss-btn">
+      <i class="fas fa-user-plus"></i> Create Account
+    </button>
+    
+    <div class="auth-link mt-12">
+      <a href="#" onclick="APP.goTo('landing');return false"><i class="fas fa-arrow-left"></i> Back</a>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== ADMIN LOGIN ==================== -->
+<div class="view center" id="view-admin-login">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <img src="uo_ghana.png" alt="University of Ghana" class="auth-ug-logo" loading="lazy" onerror="this.style.display='none'">
+    </div>
+    <h2 class="auth-title" id="al-title">Admin Portal</h2>
+    <p class="auth-sub" id="al-sub">Sign in with your admin credentials</p>
+    <div class="alert" id="al-alert"></div>
+    <div id="al-setup" style="display:none"><div class="strip-amber"><i class="fas fa-info-circle"></i> <strong>First-time setup</strong> — Create the administrator account.</div><div class="field"><label class="fl"><i class="fas fa-user"></i> Full name</label><input type="text" id="sa-name" class="fi"/></div><div class="field"><label class="fl"><i class="fas fa-envelope"></i> Email address</label><input type="email" id="sa-email" class="fi"/></div><div class="field"><label class="fl"><i class="fas fa-lock"></i> Password</label><div class="pw"><input type="password" id="sa-pass" class="fi"/><button class="eye" onclick="UI.tgEye('sa-pass',this)"><i class="fas fa-eye"></i></button></div></div><div class="field"><label class="fl"><i class="fas fa-check-circle"></i> Confirm password</label><input type="password" id="sa-pass2" class="fi"/></div><button class="btn btn-ug" id="sa-btn" onclick="AUTH.setupSuperAdmin()"><i class="fas fa-user-shield"></i> Create admin account</button></div>
+    <div id="al-login" style="display:none"><div class="field"><label class="fl"><i class="fas fa-envelope"></i> Email address</label><input type="email" id="al-email" class="fi" onkeydown="if(event.key==='Enter')AUTH.adminLogin()"/></div><div class="field"><label class="fl"><i class="fas fa-lock"></i> Password</label><div class="pw"><input type="password" id="al-pass" class="fi" onkeydown="if(event.key==='Enter')AUTH.adminLogin()"/><button class="eye" onclick="UI.tgEye('al-pass',this)"><i class="fas fa-eye"></i></button></div></div><button class="btn btn-ug" id="al-btn" onclick="AUTH.adminLogin()"><i class="fas fa-sign-in-alt"></i> Sign in</button><div class="auth-link">Not an admin? <a href="#" onclick="APP.goTo('cadm-apply');return false">Apply for co-admin access</a></div><div class="auth-link"><a href="#" onclick="AUTH.showForgotPassword('al-alert');return false"><i class="fas fa-key"></i> Forgot password?</a></div></div>
+    <div class="auth-link mt-12"><a href="#" onclick="APP.goTo('landing');return false"><i class="fas fa-arrow-left"></i> Back</a></div>
+  </div>
+</div>
+
+<!-- ==================== CO-ADMIN APPLICATION ==================== -->
+<div class="view center" id="view-cadm-apply">
+  <div class="auth-card wide">
+    <div class="auth-logo">
+      <img src="uo_ghana.png" alt="University of Ghana" class="auth-ug-logo" loading="lazy" onerror="this.style.display='none'">
+    </div>
+    <h2 class="auth-title">Co-Admin Application</h2>
+    <p class="auth-sub">Apply for co-admin access</p>
+    <div class="alert" id="ca-alert"></div>
+    <div class="two-col"><div class="field"><label class="fl"><i class="fas fa-user"></i> Full name</label><input type="text" id="ca-name" class="fi"/></div><div class="field"><label class="fl"><i class="fas fa-envelope"></i> Email</label><input type="email" id="ca-email" class="fi"/></div></div>
+    <div class="field"><label class="fl"><i class="fas fa-building"></i> Department</label><select id="ca-dept" class="fi"><option value="">Select department</option></select></div>
+    
+    <!-- Co-Admin Password Section with Requirements -->
+    <div class="field">
+      <label class="fl"><i class="fas fa-lock"></i> Create Password</label>
+      <div class="pw">
+        <input type="password" id="ca-pass" class="fi" placeholder="Create a strong password" oninput="PASSWORD_UI.validateCoAdminPassword()"/>
+        <button class="eye" onclick="UI.tgEye('ca-pass',this)"><i class="fas fa-eye"></i></button>
+      </div>
+      <div class="password-requirements" id="ca-password-requirements" style="margin-top: 8px; font-size: 12px; background: var(--surface2); padding: 10px; border-radius: 8px;">
+        <div style="margin-bottom: 6px; font-weight: 600;"><i class="fas fa-shield-alt"></i> Password must have:</div>
+        <div id="ca-req-length" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least 8 characters</div>
+        <div id="ca-req-upper" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one uppercase letter (A-Z)</div>
+        <div id="ca-req-lower" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one lowercase letter (a-z)</div>
+        <div id="ca-req-number" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one number (0-9)</div>
+        <div id="ca-req-special" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one special character (!@#$%^&*)</div>
+      </div>
+      <div id="ca-password-strength" style="margin-top: 8px;"></div>
+    </div>
+    
+    <div class="field">
+      <label class="fl"><i class="fas fa-check-circle"></i> Confirm Password</label>
+      <input type="password" id="ca-pass2" class="fi" placeholder="Confirm your password" oninput="PASSWORD_UI.validateCoAdminPasswordMatch()"/>
+      <div id="ca-password-match-status" style="font-size: 11px; margin-top: 5px;"></div>
+    </div>
+    
+    <div class="strip-amber" style="font-size:12px"><i class="fas fa-info-circle"></i> Your application will be reviewed.</div>
+    <button class="btn btn-primary" id="ca-btn" onclick="AUTH.coAdminApply()"><i class="fas fa-paper-plane"></i> Submit application</button>
+    <div class="auth-link">Already approved? <a href="#" onclick="APP.goTo('admin-login');return false">Sign in</a></div>
+    <div class="auth-link mt-12"><a href="#" onclick="APP.goTo('landing');return false"><i class="fas fa-arrow-left"></i> Back</a></div>
+  </div>
+</div>
+
+<!-- ==================== LECTURER LOGIN ==================== -->
+<div class="view center" id="view-lec-login">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <img src="uo_ghana.png" alt="University of Ghana" class="auth-ug-logo" loading="lazy" onerror="this.style.display='none'">
+    </div>
+    <h2 class="auth-title">Lecturer Sign In</h2>
+    <p class="auth-sub">University of Ghana — sign in from any device</p>
+    <div class="alert" id="ll-alert"></div>
+    <div class="field"><label class="fl"><i class="fas fa-envelope"></i> Email</label><input type="email" id="ll-email" class="fi" placeholder="your@email.com"/></div>
+    <div class="field"><label class="fl"><i class="fas fa-lock"></i> Password</label><div class="pw"><input type="password" id="ll-pass" class="fi" onkeydown="if(event.key==='Enter')AUTH.lecLogin()"/><button class="eye" onclick="UI.tgEye('ll-pass',this)"><i class="fas fa-eye"></i></button></div></div>
+    <button class="btn btn-ug" id="ll-btn" onclick="AUTH.lecLogin()"><i class="fas fa-sign-in-alt"></i> Sign in</button>
+    <div class="auth-link">No account? <a href="#" onclick="APP.goTo('lec-signup');return false">Register with Unique ID</a></div>
+    <div class="auth-link">Teaching Assistant? <a href="#" onclick="APP.goTo('ta-login');return false">Sign in here</a></div>
+    <div class="auth-link"><a href="#" onclick="AUTH.showForgotPassword('ll-alert');return false"><i class="fas fa-key"></i> Forgot password?</a></div>
+    <div class="auth-link mt-12"><a href="#" onclick="APP.goTo('landing');return false"><i class="fas fa-arrow-left"></i> Back</a></div>
+  </div>
+</div>
+
+<!-- ==================== LECTURER SIGNUP ==================== -->
+<div class="view center" id="view-lec-signup">
+  <div class="auth-card wide">
+    <div class="auth-logo">
+      <img src="uo_ghana.png" alt="University of Ghana" class="auth-ug-logo" loading="lazy" onerror="this.style.display='none'">
+    </div>
+    <h2 class="auth-title">Lecturer Registration</h2>
+    <p class="auth-sub">Enter the Unique ID issued by admin</p>
+    <div class="alert" id="ls-alert"></div>
+    <div class="field"><label class="fl"><i class="fas fa-qrcode"></i> Unique Lecturer ID</label><input type="text" id="ls-uid" class="fi mono" placeholder="LEC-XXXXXXXXXX" oninput="this.value=this.value.toUpperCase()"/></div>
+    <div class="two-col"><div class="field"><label class="fl"><i class="fas fa-user"></i> Full name</label><input type="text" id="ls-name" class="fi"/></div><div class="field"><label class="fl"><i class="fas fa-envelope"></i> Email</label><input type="email" id="ls-email" class="fi"/></div></div>
+    <div class="field"><label class="fl"><i class="fas fa-building"></i> Department</label><select id="ls-dept" class="fi"><option value="">Select department</option></select></div>
+    
+    <!-- Lecturer Password Section with Requirements -->
+    <div class="field">
+      <label class="fl"><i class="fas fa-lock"></i> Create Password</label>
+      <div class="pw">
+        <input type="password" id="ls-pass" class="fi" placeholder="Create a strong password" oninput="PASSWORD_UI.validateLecturerPassword()"/>
+        <button class="eye" onclick="UI.tgEye('ls-pass',this)"><i class="fas fa-eye"></i></button>
+      </div>
+      <div class="password-requirements" id="ls-password-requirements" style="margin-top: 8px; font-size: 12px; background: var(--surface2); padding: 10px; border-radius: 8px;">
+        <div style="margin-bottom: 6px; font-weight: 600;"><i class="fas fa-shield-alt"></i> Password must have:</div>
+        <div id="ls-req-length" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least 8 characters</div>
+        <div id="ls-req-upper" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one uppercase letter (A-Z)</div>
+        <div id="ls-req-lower" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one lowercase letter (a-z)</div>
+        <div id="ls-req-number" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one number (0-9)</div>
+        <div id="ls-req-special" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one special character (!@#$%^&*)</div>
+      </div>
+      <div id="ls-password-strength" style="margin-top: 8px;"></div>
+    </div>
+    
+    <div class="field">
+      <label class="fl"><i class="fas fa-check-circle"></i> Confirm Password</label>
+      <div class="pw">
+        <input type="password" id="ls-pass2" class="fi" placeholder="Confirm your password" oninput="PASSWORD_UI.validateLecturerPasswordMatch()"/>
+        <button class="eye" onclick="UI.tgEye('ls-pass2',this)"><i class="fas fa-eye"></i></button>
+      </div>
+      <div id="ls-password-match-status" style="font-size: 11px; margin-top: 5px;"></div>
+    </div>
+    
+    <button class="btn btn-ug" id="ls-btn" onclick="AUTH.lecSignup()"><i class="fas fa-user-plus"></i> Create account</button>
+    <div class="auth-link">Already registered? <a href="#" onclick="APP.goTo('lec-login');return false">Sign in</a></div>
+    <div class="auth-link mt-12"><a href="#" onclick="APP.goTo('landing');return false"><i class="fas fa-arrow-left"></i> Back</a></div>
+  </div>
+</div>
+
+<!-- ==================== TA LOGIN ==================== -->
+<div class="view center" id="view-ta-login">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <img src="uo_ghana.png" alt="University of Ghana" class="auth-ug-logo" loading="lazy" onerror="this.style.display='none'">
+    </div>
+    <h2 class="auth-title">TA Sign In</h2>
+    <p class="auth-sub">Sign in with your email</p>
+    <div class="alert" id="tl-alert"></div>
+    <div class="field"><label class="fl"><i class="fas fa-envelope"></i> Email</label><input type="email" id="tl-email" class="fi" placeholder="your@email.com"/></div>
+    <div class="field"><label class="fl"><i class="fas fa-lock"></i> Password</label><div class="pw"><input type="password" id="tl-pass" class="fi" onkeydown="if(event.key==='Enter')AUTH.taLogin()"/><button class="eye" onclick="UI.tgEye('tl-pass',this)"><i class="fas fa-eye"></i></button></div></div>
+    <button class="btn btn-teal" id="tl-btn" onclick="AUTH.taLogin()"><i class="fas fa-sign-in-alt"></i> Sign in</button>
+    <div class="auth-link">Have an invite code? <a href="#" onclick="APP.goTo('ta-signup');return false">Register here</a></div>
+    <div class="auth-link"><a href="#" onclick="AUTH.showForgotPassword('tl-alert');return false"><i class="fas fa-key"></i> Forgot password?</a></div>
+    <div class="auth-link mt-12"><a href="#" onclick="APP.goTo('landing');return false"><i class="fas fa-arrow-left"></i> Back</a></div>
+  </div>
+</div>
+
+<!-- ==================== TA SIGNUP ==================== -->
+<div class="view" id="view-ta-signup">
+  <div class="ta-invite-container" style="max-width: 550px; margin: 0 auto; padding: 20px;">
+    <div class="ta-invite-card">
+      <div class="auth-logo">
+        <img src="uo_ghana.png" alt="University of Ghana" class="auth-ug-logo" loading="lazy" onerror="this.style.display='none'">
+      </div>
+      <h2 class="auth-title">Teaching Assistant Registration</h2>
+      <p class="auth-sub">Enter your invitation code to register</p>
+      
+      <!-- Direct registration form (visible by default) -->
+      <div id="ta-direct-form" style="display: block;">
+        <div class="field">
+          <label class="fl"><i class="fas fa-qrcode"></i> Invitation Code</label>
+          <input type="text" id="ta-direct-code" class="fi code-center" placeholder="Enter your 6-digit invitation code">
+        </div>
+        <div class="field">
+          <label class="fl"><i class="fas fa-user"></i> Full Name</label>
+          <input type="text" id="ta-direct-name" class="fi" placeholder="Your full name">
+        </div>
+        <div class="field">
+          <label class="fl"><i class="fas fa-envelope"></i> Email</label>
+          <input type="email" id="ta-direct-email" class="fi" placeholder="your@email.com">
+        </div>
+        
+        <!-- Password Section with Requirements -->
+        <div class="field">
+          <label class="fl"><i class="fas fa-lock"></i> Create Password</label>
+          <div class="pw">
+            <input type="password" id="ta-direct-pass" class="fi" placeholder="Create a strong password" oninput="PASSWORD_UI.validateTAPasswordDirect()">
+            <button class="eye" onclick="UI.tgEye('ta-direct-pass',this)"><i class="fas fa-eye"></i></button>
+          </div>
+          <div class="password-requirements" id="ta-direct-password-requirements" style="margin-top: 8px; font-size: 12px; background: var(--surface2); padding: 10px; border-radius: 8px;">
+            <div style="margin-bottom: 6px; font-weight: 600;"><i class="fas fa-shield-alt"></i> Password must have:</div>
+            <div id="ta-direct-req-length" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least 8 characters</div>
+            <div id="ta-direct-req-upper" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one uppercase letter (A-Z)</div>
+            <div id="ta-direct-req-lower" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one lowercase letter (a-z)</div>
+            <div id="ta-direct-req-number" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one number (0-9)</div>
+            <div id="ta-direct-req-special" style="margin: 4px 0; padding-left: 20px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 8px;"></i> At least one special character (!@#$%^&*)</div>
+          </div>
+          <div id="ta-direct-password-strength" style="margin-top: 8px;"></div>
+        </div>
+        
+        <div class="field">
+          <label class="fl"><i class="fas fa-check-circle"></i> Confirm Password</label>
+          <div class="pw">
+            <input type="password" id="ta-direct-pass2" class="fi" placeholder="Confirm your password" oninput="PASSWORD_UI.validateTAPasswordMatchDirect()">
+            <button class="eye" onclick="UI.tgEye('ta-direct-pass2',this)"><i class="fas fa-eye"></i></button>
+          </div>
+          <div id="ta-direct-password-match-status" style="font-size: 11px; margin-top: 5px;"></div>
+        </div>
+        
+        <div id="ta-direct-alert" class="alert" style="display: none;"></div>
+        <button class="btn btn-ug" id="ta-direct-register-btn" style="width: 100%; padding: 14px; margin-top: 10px;">
+          <i class="fas fa-user-plus"></i> Register as TA
+        </button>
+      </div>
+      
+      <!-- Invite handler placeholder (for URL invite parameter) -->
+      <div id="ta-invite-handler-placeholder" style="display: none;"></div>
+      
+      <div class="auth-link" style="margin-top: 20px; text-align: center;">
+        <a href="#" onclick="APP.goTo('ta-login'); return false;"><i class="fas fa-arrow-left"></i> Back to Login</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== LECTURER / TA DASHBOARD ==================== -->
+<div class="view" id="view-lecturer">
+  <div class="topbar">
+    <button class="hamburger-btn" onclick="APP.toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="topbar-logo-container">
+      <img src="uo_ghana.png" alt="University of Ghana" class="topbar-logo" loading="lazy" onerror="this.style.display='none'">
+    </div>
+    <span class="tb-title" id="lec-tb-title"><i class="fas fa-book-open"></i> My Courses</span>
+    <div class="topbar-right">
+      <div class="user-info"><div class="user-avatar" id="lec-avatar"><i class="fas fa-chalkboard-user"></i></div><span class="tb-user" id="lec-tb-name"></span></div>
+      <div class="notification-wrapper"><button class="notification-bell" id="lec-notification-bell"><i class="fas fa-bell"></i></button><span class="notification-badge" style="display:none">0</span></div>
+      <button class="theme-btn" onclick="THEME.toggle()"><i class="fas fa-moon"></i></button>
+      <button class="tb-btn" onclick="AUTH.lecLogout()"><i class="fas fa-sign-out-alt"></i> Sign out</button>
+    </div>
+  </div>
+  <div class="dashboard-grid">
+    <div class="sidebar">
+      <div class="sidebar-header"><h3 id="sidebar-name">Lecturer Portal</h3><p id="sidebar-dept"></p></div>
+      <div class="sidebar-nav">
+        <div class="nav-section"><div class="nav-section-title">ACCESS</div><div class="nav-item active" data-tab="mycourses" onclick="LEC.switchTab('mycourses')"><span class="nav-icon"><i class="fas fa-book-open"></i></span><span>My Courses</span></div><div class="nav-item" data-tab="session" onclick="LEC.switchTab('session')"><span class="nav-icon"><i class="fas fa-play-circle"></i></span><span>Active Sessions</span></div></div>
+        <div class="nav-section"><div class="nav-section-title">CONTENT</div><div class="nav-item" data-tab="records" onclick="LEC.switchTab('records')"><span class="nav-icon"><i class="fas fa-clipboard-list"></i></span><span>Attendance Records</span></div><div class="nav-item" data-tab="reports" onclick="LEC.switchTab('reports')"><span class="nav-icon"><i class="fas fa-chart-bar"></i></span><span>Reports</span></div><div class="nav-item" data-tab="courses" onclick="LEC.switchTab('courses')"><span class="nav-icon"><i class="fas fa-book"></i></span><span>Course Management</span></div></div>
+        <div class="nav-section"><div class="nav-section-title">ADMIN</div><div class="nav-item" data-tab="tas" onclick="LEC.switchTab('tas')" id="ta-tab-nav" style="display:none"><span class="nav-icon"><i class="fas fa-users"></i></span><span>Teaching Assistants</span></div><div class="nav-item" data-tab="biometric" onclick="LEC.switchTab('biometric')"><span class="nav-icon"><i class="fas fa-fingerprint"></i></span><span>Passkey Reset</span></div></div>
+        <div class="nav-section"><div class="nav-section-title">SUPPORT</div><div class="nav-item" onclick="USER_ACCOUNT.showHelp()"><span class="nav-icon"><i class="fas fa-question-circle"></i></span><span>Help and Support</span></div><div class="nav-item" onclick="USER_ACCOUNT.showProfile()"><span class="nav-icon"><i class="fas fa-user-circle"></i></span><span>My Account</span></div></div>
+      </div>
+    </div>
+    <div class="main-content">
+      <div id="mycourses-view" class="tab-content active"><div id="my-courses-container"><div class="stats-grid" id="lec-stats"><div class="stat-card"><div class="stat-value" id="stat-courses">0</div><div class="stat-label">Courses</div></div><div class="stat-card"><div class="stat-value" id="stat-sessions">0</div><div class="stat-label">Sessions run</div></div><div class="stat-card"><div class="stat-value" id="stat-students">0</div><div class="stat-label">Students enrolled</div></div><div class="stat-card"><div class="stat-value" id="stat-attendance">0%</div><div class="stat-label">Avg attendance</div></div></div><div id="courses-list-container"></div></div></div>
+      <div id="session-view" class="tab-content" style="display:none"><div id="active-sessions-list"></div></div>
+      <div id="records-view" class="tab-content" style="display:none"><div id="records-list"></div></div>
+      <div id="reports-view" class="tab-content" style="display:none"><div id="reports-list"></div></div>
+      <div id="courses-view" class="tab-content" style="display:none"><div id="active-courses-list"></div></div>
+      <div id="tas-view" class="tab-content" style="display:none"><div id="ta-list"></div></div>
+      <div id="biometric-view" class="tab-content" style="display:none"><div id="biometric-reset-content"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SUPER ADMIN DASHBOARD ==================== -->
+<div class="view" id="view-sadmin">
+  <div class="topbar">
+    <button class="hamburger-btn" onclick="APP.toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="topbar-logo-container">
+      <img src="uo_ghana.png" alt="University of Ghana" class="topbar-logo" loading="lazy" onerror="this.style.display='none'">
+    </div>
+    <span class="tb-title"><i class="fas fa-shield-alt"></i> Admin Dashboard</span>
+    <div class="topbar-right">
+      <div class="user-info"><div class="user-avatar"><i class="fas fa-shield-alt"></i></div><span class="tb-user" id="sadm-name-tb"></span></div>
+      <div class="notification-wrapper"><button class="notification-bell" id="sadm-notification-bell"><i class="fas fa-bell"></i></button><span class="notification-badge" style="display:none">0</span></div>
+      <button class="theme-btn" onclick="THEME.toggle()"><i class="fas fa-moon"></i></button>
+      <button class="tb-btn" onclick="AUTH.adminLogout()"><i class="fas fa-sign-out-alt"></i> Sign out</button>
+    </div>
+  </div>
+  <div class="dashboard-grid">
+    <div class="sidebar">
+      <div class="sidebar-header"><h3>System Admin</h3><p>Administrator</p></div>
+      <div class="sidebar-nav">
+        <div class="nav-section"><div class="nav-section-title">ACCESS</div>
+          <div class="nav-item active" data-tab="ids" onclick="SADM.tab('ids')"><span class="nav-icon"><i class="fas fa-id-card"></i></span><span>Unique IDs</span></div>
+          <div class="nav-item" data-tab="lecturers" onclick="SADM.tab('lecturers')"><span class="nav-icon"><i class="fas fa-chalkboard-user"></i></span><span>Lecturers</span></div>
+        </div>
+        <div class="nav-section"><div class="nav-section-title">CONTENT</div>
+          <div class="nav-item" data-tab="sessions" onclick="SADM.tab('sessions')"><span class="nav-icon"><i class="fas fa-clock"></i></span><span>All Sessions</span></div>
+          <div class="nav-item" data-tab="courses" onclick="SADM.tab('courses')"><span class="nav-icon"><i class="fas fa-book"></i></span><span>Courses</span></div>
+        </div>
+        <div class="nav-section"><div class="nav-section-title">ADMIN</div>
+          <div class="nav-item" data-tab="coadmins" onclick="SADM.tab('coadmins')"><span class="nav-icon"><i class="fas fa-user-tie"></i></span><span>Co-Admins</span></div>
+          <div class="nav-item" data-tab="settings" onclick="SADM.tab('settings')"><span class="nav-icon"><i class="fas fa-cog"></i></span><span>Settings</span></div>
+          <div class="nav-item" data-tab="departments" onclick="SADM.tab('departments')"><span class="nav-icon"><i class="fas fa-building"></i></span><span>Departments</span></div>
+        </div>
+        <div class="nav-section"><div class="nav-section-title">DATA</div>
+          <div class="nav-item" data-tab="backup" onclick="SADM.tab('backup')"><span class="nav-icon"><i class="fas fa-database"></i></span><span>Backup & Recovery</span></div>
+        </div>
+        <div class="nav-section"><div class="nav-section-title">REPORTS</div>
+          <div class="nav-item" data-tab="reports" onclick="SADM.tab('reports')"><span class="nav-icon"><i class="fas fa-chart-line"></i></span><span>Overall Reports</span></div>
+        </div>
+        <div class="nav-section"><div class="nav-section-title">MONITORING</div>
+          <div class="nav-item" data-tab="logs" onclick="SADM.tab('logs')"><span class="nav-icon"><i class="fas fa-history"></i></span><span>System Logs</span></div>
+        </div>
+        <div class="nav-section"><div class="nav-section-title">SUPPORT</div>
+          <div class="nav-item" data-tab="help" onclick="SADM.tab('help')"><span class="nav-icon"><i class="fas fa-question-circle"></i></span><span>Help and Support</span></div>
+          <div class="nav-item" onclick="USER_ACCOUNT.showProfile()"><span class="nav-icon"><i class="fas fa-user-circle"></i></span><span>My Account</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="main-content"><div id="sadm-content"></div></div>
+  </div>
+</div>
+
+<!-- ==================== CO-ADMIN DASHBOARD ==================== -->
+<div class="view" id="view-cadmin">
+  <div class="topbar">
+    <button class="hamburger-btn" onclick="APP.toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="topbar-logo-container">
+      <img src="uo_ghana.png" alt="University of Ghana" class="topbar-logo" loading="lazy" onerror="this.style.display='none'">
+    </div>
+    <span class="tb-title"><i class="fas fa-user-tie"></i> Co-Admin Dashboard</span>
+    <div class="topbar-right">
+      <div class="user-info"><div class="user-avatar"><i class="fas fa-user-tie"></i></div><span class="tb-user" id="cadm-tb-name"></span></div>
+      <div class="notification-wrapper"><button class="notification-bell" id="cadm-notification-bell"><i class="fas fa-bell"></i></button><span class="notification-badge" style="display:none">0</span></div>
+      <button class="theme-btn" onclick="THEME.toggle()"><i class="fas fa-moon"></i></button>
+      <button class="tb-btn" onclick="AUTH.adminLogout()"><i class="fas fa-sign-out-alt"></i> Sign out</button>
+    </div>
+  </div>
+  <div class="dashboard-grid">
+    <div class="sidebar">
+      <div class="sidebar-header"><h3 id="cadm-sidebar-name">Co-Admin</h3><p id="cadm-sidebar-dept"></p></div>
+      <div class="sidebar-nav">
+        <div class="nav-section"><div class="nav-section-title">ACCESS</div><div class="nav-item active" data-tab="ids" onclick="CADM.tab('ids')"><span class="nav-icon"><i class="fas fa-id-card"></i></span><span>Generate IDs</span></div><div class="nav-item" data-tab="lecturers" onclick="CADM.tab('lecturers')"><span class="nav-icon"><i class="fas fa-chalkboard-user"></i></span><span>Lecturers</span></div></div>
+        <div class="nav-section"><div class="nav-section-title">VIEW</div><div class="nav-item" data-tab="sessions" onclick="CADM.tab('sessions')"><span class="nav-icon"><i class="fas fa-clock"></i></span><span>Sessions</span></div><div class="nav-item" data-tab="database" onclick="CADM.tab('database')"><span class="nav-icon"><i class="fas fa-chart-bar"></i></span><span>Reports</span></div><div class="nav-item" data-tab="courses" onclick="CADM.tab('courses')"><span class="nav-icon"><i class="fas fa-book"></i></span><span>Courses</span></div></div>
+        <div class="nav-section"><div class="nav-section-title">DATA</div><div class="nav-item" data-tab="backup" onclick="CADM.tab('backup')"><span class="nav-icon"><i class="fas fa-database"></i></span><span>Backup & Recovery</span></div></div>
+        <div class="nav-section"><div class="nav-section-title">SUPPORT</div><div class="nav-item" data-tab="help" onclick="CADM.tab('help')"><span class="nav-icon"><i class="fas fa-question-circle"></i></span><span>Help and Support</span></div><div class="nav-item" onclick="USER_ACCOUNT.showProfile()"><span class="nav-icon"><i class="fas fa-user-circle"></i></span><span>My Account</span></div></div>
+      </div>
+    </div>
+    <div class="main-content"><div id="cadm-content"></div></div>
+  </div>
+</div>
+
+<!-- ==================== STUDENT DASHBOARD ==================== -->
+<div class="view" id="view-student-dashboard">
+  <div class="topbar">
+    <button class="hamburger-btn" onclick="APP.toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="topbar-logo-container">
+      <img src="uo_ghana.png" alt="University of Ghana" class="topbar-logo" loading="lazy" onerror="this.style.display='none'">
+    </div>
+    <span class="tb-title" id="student-dash-title"><i class="fas fa-chart-line"></i> Student Dashboard</span>
+    <div class="topbar-right">
+      <div class="user-info"><div class="user-avatar" id="student-avatar"><i class="fas fa-user-graduate"></i></div><span class="tb-user" id="student-dash-name"></span></div>
+      <div class="notification-wrapper"><button class="notification-bell" id="student-notification-bell"><i class="fas fa-bell"></i></button><span class="notification-badge" style="display:none">0</span></div>
+      <button class="theme-btn" onclick="THEME.toggle()"><i class="fas fa-moon"></i></button>
+      <button class="tb-btn" onclick="STUDENT_DASH.logout()"><i class="fas fa-sign-out-alt"></i> Sign out</button>
+    </div>
+  </div>
+  <div class="dashboard-grid">
+    <div class="sidebar">
+      <div class="sidebar-header"><h3 id="student-sidebar-name"><i class="fas fa-user-graduate"></i> Student Portal</h3><p id="student-sidebar-id">Loading...</p></div>
+      <div class="sidebar-nav">
+        <div class="nav-section"><div class="nav-section-title">MAIN</div><div class="nav-item active" data-tab="overview" onclick="STUDENT_DASH.switchTab('overview')"><span class="nav-icon"><i class="fas fa-chart-line"></i></span><span>Overview</span></div><div class="nav-item" data-tab="calendar" onclick="STUDENT_DASH.switchTab('calendar')"><span class="nav-icon"><i class="fas fa-calendar-alt"></i></span><span>Calendar</span></div><div class="nav-item" data-tab="history" onclick="STUDENT_DASH.switchTab('history')"><span class="nav-icon"><i class="fas fa-history"></i></span><span>History</span></div></div>
+        <div class="nav-section"><div class="nav-section-title">SUPPORT</div><div class="nav-item" onclick="USER_ACCOUNT.showHelp()"><span class="nav-icon"><i class="fas fa-question-circle"></i></span><span>Help and Support</span></div><div class="nav-item" onclick="USER_ACCOUNT.showProfile()"><span class="nav-icon"><i class="fas fa-user-circle"></i></span><span>My Account</span></div></div>
+      </div>
+    </div>
+    <div class="main-content">
+      <div id="overview-view" class="tab-content active"></div>
+      <div id="calendar-view" class="tab-content" style="display:none"></div>
+      <div id="history-view" class="tab-content" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== STUDENT CHECK-IN FORM ==================== -->
+<div class="view" id="view-stu-checkin">
+  <div class="topbar">
+    <div class="topbar-logo-container">
+      <img src="uo_ghana.png" alt="University of Ghana" class="topbar-logo" loading="lazy" onerror="this.style.display='none'">
+    </div>
+    <span class="tb-title"><i class="fas fa-qrcode"></i> Check In</span>
+    <div class="topbar-right"><div class="user-avatar"><i class="fas fa-user-graduate"></i></div><button class="theme-btn" onclick="THEME.toggle()"><i class="fas fa-moon"></i></button><button class="tb-btn" onclick="APP.goTo('landing')"><i class="fas fa-home"></i> Home</button></div>
+  </div>
+  <div class="ug-accent-bar"></div>
+  <div class="pg" style="max-width:550px;margin:0 auto">
+    <div id="stu-loading" class="state-blk show"><div class="state-icon"><i class="fas fa-spinner fa-pulse"></i></div><div class="state-title">Loading session...</div><div class="state-msg">Please wait while we verify your QR code.</div></div>
+    <div id="stu-invalid" class="state-blk"><div class="state-icon"><i class="fas fa-exclamation-triangle"></i></div><div class="state-title" id="inv-title">Invalid QR</div><div class="state-msg" id="inv-msg"></div><button class="btn btn-ug" onclick="APP.goTo('landing')" style="margin-top:20px">Go to Home</button></div>
+    <div id="stu-done" class="state-blk"><div class="state-icon"><i class="fas fa-check-circle"></i></div><div class="state-title">Checked In!</div><div class="state-msg" id="done-msg"></div><button class="btn btn-ug" onclick="APP.goTo('student-dashboard')" style="margin-top:20px">Go to Dashboard</button></div>
+    <div id="stu-form" style="display:none">
+      <div class="inner-panel" style="margin-bottom:20px;text-align:center"><div class="stu-code" id="s-code" style="font-size:24px;font-weight:bold;color:var(--ug)">---</div><div class="stu-cname" id="s-course" style="font-size:14px;margin-top:5px">---</div><div class="stu-meta" style="margin-top:10px"><span><i class="fas fa-calendar-alt"></i> <span id="s-date">---</span></span><span><i class="fas fa-hourglass-half"></i> <span id="s-cd" class="countdown ok">---</span></span></div></div>
+      <div id="step-identity" style="display:none"><div class="inner-panel"><h3><i class="fas fa-id-card"></i> Verify Your Identity</h3><p class="sub">Enter your Student ID to begin check-in</p><div class="field"><label class="fl"><i class="fas fa-id-card"></i> Student ID</label><input type="text" id="s-id-lookup" class="fi" placeholder="e.g., 10967696" autocomplete="off"><div class="alert" id="stu-id-alert" style="display:none"></div></div><button class="btn btn-ug" id="btn-lookup" onclick="STU.lookupStudent()"><i class="fas fa-search"></i> Continue</button></div></div>
+      <div id="step-biometric" style="display:none"><div class="inner-panel"><h3><i class="fas fa-fingerprint"></i> Biometric Verification</h3><p class="sub">Verify your identity using FaceID, TouchID, or Windows Hello</p><div id="stu-reg-block" style="display:none"><div class="field"><label class="fl"><i class="fas fa-user"></i> Full Name</label><input type="text" id="s-reg-full-name" class="fi" placeholder="Your full name"></div><div class="field"><label class="fl"><i class="fas fa-envelope"></i> Email</label><input type="email" id="s-reg-email-input" class="fi" placeholder="student@st.ug.edu.gh"></div><div class="field"><label class="fl"><i class="fas fa-lock"></i> Password</label><div class="pw"><input type="password" id="s-reg-pass" class="fi" placeholder="Min 8 characters"><button class="eye" onclick="UI.tgEye('s-reg-pass',this)"><i class="fas fa-eye"></i></button></div></div><div class="field"><label class="fl"><i class="fas fa-check-circle"></i> Confirm Password</label><div class="pw"><input type="password" id="s-reg-pass2" class="fi" placeholder="Confirm password"><button class="eye" onclick="UI.tgEye('s-reg-pass2',this)"><i class="fas fa-eye"></i></button></div></div><button class="btn btn-ug" id="btn-register-student" onclick="STU.registerStudentFromCheckin()"><i class="fas fa-user-plus"></i> Register and Continue</button><div id="stu-new-hint" style="display:none;margin-top:15px" class="strip-amber"><i class="fas fa-info-circle"></i> New student? Create an account to continue.</div></div><div id="stu-existing-block" style="display:block"><div class="bio-step"><div style="text-align:center;margin-bottom:15px"><div class="fp-icon" style="font-size:48px"><i class="fas fa-fingerprint"></i></div><p><strong id="s-reg-name">Student Name</strong></p><p><strong id="s-reg-sid">Student ID</strong></p><p id="s-reg-email" style="font-size:12px;color:var(--text3)"></p></div><div id="webauthn-verify-status" class="bio-status-txt" style="text-align:center;margin-bottom:15px"></div><button class="btn btn-ug" id="btn-verify-webauthn" onclick="STU.verifyWebAuthn()" style="width:100%"><i class="fas fa-fingerprint"></i> Verify with Biometric</button></div></div><div id="webAuthn-status" style="display:none;margin-top:10px;text-align:center;font-size:12px"></div><div class="alert" id="stu-bio-alert" style="display:none"></div></div></div>
+      <div id="step-checkin" style="display:none"><div class="inner-panel"><h3><i class="fas fa-check-circle"></i> Complete Check-in</h3><div id="stu-profile-card" style="display:none;background:var(--surface2);padding:15px;border-radius:10px;margin-bottom:15px"><p><strong><i class="fas fa-user"></i> Name:</strong> <span id="sp-name"></span></p><p><strong><i class="fas fa-id-card"></i> ID:</strong> <span id="sp-sid"></span></p><p><strong><i class="fas fa-envelope"></i> Email:</strong> <span id="sp-email"></span></p></div><div class="field"><label class="fl"><i class="fas fa-user"></i> Your Name</label><input type="text" id="s-name" class="fi" placeholder="Full name" readonly></div><div class="field"><label class="fl"><i class="fas fa-id-card"></i> Student ID</label><input type="text" id="s-sid" class="fi" placeholder="Student ID" readonly></div><div id="loc-box"><div id="loc-btn-row" style="display:none"><button class="btn btn-secondary" onclick="STU.getLocation()" style="width:100%;margin-bottom:10px"><i class="fas fa-location-dot"></i> Refresh Location</button><div id="ls-box" class="loc-status idle"><div class="ls-dot"></div><span id="ls-text">Location not acquired</span></div></div><div id="no-loc-row" style="display:none"><div class="strip-amber"><i class="fas fa-info-circle"></i> Location validation is not required for this session.</div></div></div><div id="res-err" class="result-box result-err" style="display:none;margin-top:15px"></div><div id="res-ok" class="result-box result-ok" style="display:none"></div><div style="display:flex;gap:10px;margin-top:20px"><button class="btn btn-ug" id="ci-btn" onclick="STU.checkIn()" disabled style="flex:1"><i class="fas fa-check-circle"></i> Check In</button><button class="btn btn-secondary" id="ci-btn-loc" onclick="STU.checkIn()" disabled style="flex:1;display:none"><i class="fas fa-map-marker-alt"></i> Check In with Location</button></div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== BIOMETRIC RESET PAGE ==================== -->
+<div class="view" id="view-biometric-reset">
+  <div class="topbar">
+    <div class="topbar-logo-container">
+      <img src="uo_ghana.png" alt="University of Ghana" class="topbar-logo" loading="lazy" onerror="this.style.display='none'">
+    </div>
+    <span class="tb-title"><i class="fas fa-fingerprint"></i> Passkey Reset</span>
+    <div class="topbar-right"><div class="user-avatar"><i class="fas fa-fingerprint"></i></div><button class="theme-btn" onclick="THEME.toggle()"><i class="fas fa-moon"></i></button><button class="tb-btn" onclick="APP.goTo('landing')"><i class="fas fa-home"></i> Home</button></div>
+  </div>
+  <div class="ug-accent-bar"></div>
+  <div class="pg" style="max-width:500px;margin:0 auto">
+    <div id="reset-loading" class="state-blk show"><div class="state-icon"><i class="fas fa-spinner fa-pulse"></i></div><div class="state-title">Loading...</div><div class="state-msg">Verifying your reset link...</div></div>
+    <div id="reset-invalid" class="state-blk"><div class="state-icon"><i class="fas fa-exclamation-triangle"></i></div><div class="state-title" id="reset-invalid-title">Invalid Reset Link</div><div class="state-msg" id="reset-invalid-msg"></div><button class="btn btn-ug" onclick="APP.goTo('landing')" style="margin-top:20px"><i class="fas fa-home"></i> Return to Home</button></div>
+    <div id="reset-form" style="display:none"><div class="inner-panel" style="margin-bottom:20px"><div style="text-align:center;margin-bottom:20px"><div style="font-size:48px;margin-bottom:10px"><i class="fas fa-fingerprint"></i></div><h2>Register New Passkey</h2><p class="sub" id="reset-student-name">Loading student information...</p></div><div class="bio-step"><h3><i class="fas fa-fingerprint"></i> Register Your Passkey</h3><p>Use your device's fingerprint sensor or face recognition to register your passkey.</p><p style="margin-top:8px;font-size:12px;color:var(--amber-t)"><i class="fas fa-exclamation-triangle"></i> This will replace your existing passkey and unregister your old device.</p><button class="btn btn-ug" id="btn-reset-passkey" style="padding:12px;margin-top:15px"><i class="fas fa-fingerprint"></i> Register Passkey</button><div id="reset-status" class="bio-status-txt" style="margin-top:10px"></div></div></div></div>
+    <div id="reset-success" class="state-blk"><div class="state-icon"><i class="fas fa-check-circle"></i></div><div class="state-title">Passkey Registered Successfully!</div><div class="state-msg">Your new passkey has been registered. You can now check in to sessions.</div><button class="btn btn-ug" onclick="APP.goTo('student-login')" style="margin-top:20px"><i class="fas fa-sign-in-alt"></i> Go to Login</button></div>
+  </div>
+</div>
+
+<!-- Notification Panel -->
+<div class="notification-panel" style="display:none">
+  <div class="notification-header"><h4><i class="fas fa-bell"></i> Notifications</h4><button class="mark-all-read" onclick="NOTIFICATIONS.markAllAsRead()"><i class="fas fa-check-double"></i> Mark all as read</button></div>
+  <div class="notification-list"><div style="padding:20px;text-align:center;color:var(--text3)"><i class="fas fa-spinner fa-pulse"></i> Loading notifications...</div></div>
+</div>
+
+<script>
+  window.updateDurVal = function(val) { const mins = parseInt(val); let display = ''; if (mins < 60) { display = mins + ' min'; } else { const hours = Math.floor(mins / 60); const remainingMins = mins % 60; display = remainingMins > 0 ? hours + 'h ' + remainingMins + 'min' : hours + 'h'; } const el = document.getElementById('l-dur-val'); if (el) el.textContent = display; };
+  window.updateRadiusVal = function(val) { const el = document.getElementById('l-rad-val'); if (el) el.textContent = val + 'm'; };
+  window.updateStartDurVal = function(val) { const mins = parseInt(val); let display = ''; if (mins < 60) { display = mins + ' min'; } else { const hours = Math.floor(mins / 60); const remainingMins = mins % 60; display = remainingMins > 0 ? hours + 'h ' + remainingMins + 'min' : hours + 'h'; } const el = document.getElementById('start-dur-val'); if (el) el.textContent = display; };
+  window.updateStartRadiusVal = function(val) { const el = document.getElementById('start-rad-val'); if (el) el.textContent = val + 'm'; };
+</script>
+
+<!-- ==================== SECURITY MODULES (Load First) ==================== -->
+<script src="js/rate-limiter.js?v=10"></script>
+<script src="js/audit-logger.js?v=10"></script>
+<script src="js/api-service.js?v=10"></script>
+
+<!-- ==================== NEW SECURITY SCRIPTS ==================== -->
+<script src="js/csrf.js?v=10"></script>
+<script src="js/session-manager.js?v=10"></script>
+<script src="js/security-monitor.js?v=10"></script>
+<script src="js/secure-checkin.js?v=10"></script>
+
+<!-- ==================== PASSWORD VALIDATOR ==================== -->
+<script src="js/password-validator.js?v=10"></script>
+
+<!-- ==================== CORE MODULES ==================== -->
+<script src="js/db-firestore.js?v=10"></script>
+<script src="js/db-scalable.js?v=10"></script>
+<script src="js/virtual-list.js?v=10"></script>
+<script src="js/data-partition.js?v=10"></script>
+<script src="js/client-scheduler.js?v=10"></script>
+
+<!-- ==================== UI & AUTH ==================== -->
+<script src="js/modal.js?v=10"></script>
+<script src="js/ui.js?v=10"></script>
+<script src="js/theme.js?v=10"></script>
+<script src="js/security.js?v=10"></script>
+<script src="js/icons.js?v=10"></script>
+<script src="js/auth.js?v=10"></script>
+<script src="js/notifications.js?v=10"></script>
+
+<!-- ==================== OFFLINE & SYNC ==================== -->
+<script defer src="js/offline-sync.js?v=10"></script>
+<script defer src="js/auto-backup.js?v=10"></script>
+<script defer src="js/student.js?v=10"></script>
+<script defer src="js/reset.js?v=10"></script>
+<script defer src="js/user-account.js?v=10"></script>
+<script defer src="js/elevation.js?v=10"></script>
+
+<!-- ==================== SONIC & EMAIL ==================== -->
+<script defer src="js/sonic-verification.js?v=10"></script>
+<script defer src="js/email-service.js?v=10"></script>
+
+<!-- ==================== STUDENT MODULES ==================== -->
+<script defer src="js/student/student-core.js?v=10"></script>
+<script defer src="js/student/student-location.js?v=10"></script>
+<script defer src="js/student/student-timetable.js?v=10"></script>
+<script defer src="js/student/student-overview.js?v=10"></script>
+<script defer src="js/student/student-calendar.js?v=10"></script>
+<script defer src="js/student/student-history.js?v=10"></script>
+<script defer src="js/student/student-messages.js?v=10"></script>
+<script defer src="js/student/student-main.js?v=10"></script>
+
+<!-- ==================== SESSION MODULES ==================== -->
+<script defer src="js/session/session-core.js?v=10"></script>
+<script defer src="js/session/session-courses.js?v=10"></script>
+<script defer src="js/session/session-sessions.js?v=10"></script>
+<script defer src="js/session/session-attendance.js?v=10"></script>
+<script defer src="js/session/session-reports.js?v=10"></script>
+<script defer src="js/session/session-main.js?v=10"></script>
+
+<!-- ==================== ADMIN MODULES ==================== -->
+<script defer src="js/admin/admin-core.js?v=10"></script>
+<script defer src="js/admin/admin-super-ids.js?v=10"></script>
+<script defer src="js/admin/admin-super-users.js?v=10"></script>
+<script defer src="js/admin/admin-super-data.js?v=10"></script>
+<script defer src="js/admin/admin-super-reports.js?v=10"></script>
+<script defer src="js/admin/admin-co-ids.js?v=10"></script>
+<script defer src="js/admin/admin-co-lecturers.js?v=10"></script>
+<script defer src="js/admin/admin-co-reports.js?v=10"></script>
+<script defer src="js/admin/admin-main.js?v=10"></script>
+<script defer src="js/admin/admin-backup.js?v=10"></script>
+
+<!-- ==================== MAIN APP (Load LAST) ==================== -->
+<script defer src="js/app.js?v=10"></script>
+
+<!-- ==================== INITIALIZATION SCRIPTS ==================== -->
+
+<script>
+  (function() {
+    function populateDepartmentDropdowns() {
+      console.log('[UI] Populating department dropdowns');
+      const lsDept = document.getElementById('ls-dept');
+      if (lsDept && DEPARTMENTS && DEPARTMENTS.populateDepartmentSelect) {
+        DEPARTMENTS.populateDepartmentSelect('ls-dept', '', true);
+      } else if (lsDept && CONFIG && CONFIG.DEPARTMENTS) {
+        lsDept.innerHTML = '<option value="">Select department</option>' + CONFIG.DEPARTMENTS.map(d => `<option value="${UI.esc(d)}">${UI.esc(d)}</option>`).join('');
+      }
+      const caDept = document.getElementById('ca-dept');
+      if (caDept && DEPARTMENTS && DEPARTMENTS.populateDepartmentSelect) {
+        DEPARTMENTS.populateDepartmentSelect('ca-dept', '', true);
+      } else if (caDept && CONFIG && CONFIG.DEPARTMENTS) {
+        caDept.innerHTML = '<option value="">Select department</option>' + CONFIG.DEPARTMENTS.map(d => `<option value="${UI.esc(d)}">${UI.esc(d)}</option>`).join('');
+      }
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', populateDepartmentDropdowns);
+    } else {
+      populateDepartmentDropdowns();
+    }
+  })();
+</script>
+
+<script>
+  (function() {
+    function updateOfflineStatus() {
+      const offlineBar = document.getElementById('offline-bar');
+      const syncStatusBar = document.getElementById('sync-status-bar');
+      if (offlineBar) {
+        if (!navigator.onLine) {
+          offlineBar.style.display = 'block';
+          offlineBar.innerHTML = '<i class="fas fa-wifi"></i> You are offline — Check-ins will be saved and synced when you reconnect.';
+          if (syncStatusBar) syncStatusBar.style.display = 'block';
+        } else {
+          offlineBar.style.display = 'none';
+          if (syncStatusBar && window.OFFLINE_SYNC) {
+            OFFLINE_SYNC.getSyncStatus().then(status => {
+              if (status.pendingCount > 0) {
+                syncStatusBar.style.display = 'block';
+              } else {
+                syncStatusBar.style.display = 'none';
+              }
+            });
+          }
+        }
+      }
+    }
+    window.addEventListener('online', updateOfflineStatus);
+    window.addEventListener('offline', updateOfflineStatus);
+    updateOfflineStatus();
+    window.showSyncStatus = async function() {
+      if (!window.OFFLINE_SYNC) {
+        await MODAL.alert('Sync Status', 'Offline sync module not loaded.', { icon: '<i class="fas fa-exclamation-triangle"></i>' });
+        return;
+      }
+      const status = await OFFLINE_SYNC.getSyncStatus();
+      await MODAL.alert('Sync Status', `<div style="text-align:center"><p><strong><i class="fas fa-wifi"></i> Connection Status:</strong> ${status.isOnline ? 'Online' : 'Offline'}</p><p><strong><i class="fas fa-clock"></i> Pending Sync Items:</strong> ${status.pendingCount}</p><p><strong><i class="fas fa-history"></i> Last Sync:</strong> ${status.lastSyncTime}</p>${status.pendingItems.length > 0 ? `<div style="margin-top:15px;max-height:200px;overflow-y:auto"><strong>Pending Items:</strong><ul style="margin-top:5px;text-align:left">${status.pendingItems.map(i => `<li><i class="fas fa-clock"></i> ${i.type} - ${i.timestamp}</li>`).join('')}</ul></div>` : ''}<button class="btn btn-ug btn-sm" onclick="forceSyncNow()" style="margin-top:15px"><i class="fas fa-sync-alt"></i> Sync Now</button></div>`, { icon: '<i class="fas fa-mobile-alt"></i>', btnLabel: 'Close', width: '450px' });
+    };
+    window.forceSyncNow = async function() {
+      if (!window.OFFLINE_SYNC) return;
+      MODAL.loading('Syncing...');
+      const result = await OFFLINE_SYNC.forceSync();
+      MODAL.close();
+      if (result.success) {
+        await MODAL.success('Sync Complete', `<i class="fas fa-check-circle"></i> ${result.pendingCount} items remaining to sync.`);
+        const badge = document.getElementById('sync-badge');
+        if (badge && result.pendingCount === 0) {
+          badge.style.display = 'none';
+          const syncBar = document.getElementById('sync-status-bar');
+          if (syncBar) syncBar.style.display = 'none';
+        }
+      } else {
+        await MODAL.error('Sync Failed', 'Please check your internet connection.');
+      }
+    };
+    setInterval(async () => {
+      if (window.OFFLINE_SYNC && navigator.onLine) {
+        const status = await OFFLINE_SYNC.getSyncStatus();
+        const badge = document.getElementById('sync-badge');
+        const syncBar = document.getElementById('sync-status-bar');
+        if (badge) {
+          if (status.pendingCount > 0) {
+            badge.textContent = status.pendingCount > 99 ? '99+' : status.pendingCount;
+            badge.style.display = 'inline-block';
+            if (syncBar) syncBar.style.display = 'block';
+          } else {
+            badge.style.display = 'none';
+            if (syncBar && navigator.onLine) syncBar.style.display = 'none';
+          }
+        }
+      }
+    }, 30000);
+    const originalActivateStudent = window.APP?.activateStudent;
+    const originalActivateLecturer = window.APP?.activateLecturer;
+    const originalActivateAdmin = window.APP?.activateAdmin;
+    if (originalActivateStudent && window.APP) {
+      window.APP.activateStudent = async function(user) {
+        await originalActivateStudent(user);
+        if (window.OFFLINE_SYNC) {
+          await OFFLINE_SYNC.init();
+          await OFFLINE_SYNC.prefetchUserData(user.studentId, 'student');
+        }
+      };
+    }
+    if (originalActivateLecturer && window.APP) {
+      window.APP.activateLecturer = async function(user) {
+        await originalActivateLecturer(user);
+        if (window.OFFLINE_SYNC) {
+          await OFFLINE_SYNC.init();
+          await OFFLINE_SYNC.prefetchUserData(user.id, user.role);
+        }
+      };
+    }
+    if (originalActivateAdmin && window.APP) {
+      window.APP.activateAdmin = async function(user) {
+        await originalActivateAdmin(user);
+        if (window.OFFLINE_SYNC) {
+          await OFFLINE_SYNC.init();
+        }
+      };
+    }
+  })();
+</script>
+
+<script>
+  (function() {
+    console.log('[PAGE] TA invite detection starting...');
+    async function handleTAInvite() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const inviteParam = urlParams.get('invite');
+      const isTASignupPage = window.location.hash === '#ta-signup';
+      console.log('[PAGE] URL check - invite:', inviteParam, 'isTASignupPage:', isTASignupPage);
+      if (!inviteParam || !isTASignupPage) {
+        console.log('[PAGE] Not a TA invite page, skipping');
+        return;
+      }
+      console.log('[PAGE] TA invite detected! Processing...');
+      let attempts = 0;
+      while (typeof AUTH === 'undefined' && attempts < 50) {
+        await new Promise(r => setTimeout(r, 100));
+        attempts++;
+      }
+      if (typeof AUTH === 'undefined') {
+        console.error('[PAGE] AUTH not loaded after 5 seconds');
+        return;
+      }
+      const firebaseUser = await AUTH.getCurrentFirebaseUser();
+      if (firebaseUser) {
+        console.log('[PAGE] User is logged in, handling invite directly');
+        await AUTH.handleLoggedInTAInvite(inviteParam);
+      } else {
+        console.log('[PAGE] User not logged in, showing invite UI');
+        await AUTH.checkTAInviteOnLoad();
+      }
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function() { setTimeout(handleTAInvite, 100); });
+    } else {
+      setTimeout(handleTAInvite, 100);
+    }
+    window.addEventListener('hashchange', function() {
+      if (window.location.hash === '#ta-signup') { setTimeout(handleTAInvite, 100); }
+    });
+  })();
+</script>
+
+<script>
+  // Initialize TA direct registration button
+  document.addEventListener('DOMContentLoaded', function() {
+    const taDirectBtn = document.getElementById('ta-direct-register-btn');
+    if (taDirectBtn && typeof AUTH !== 'undefined' && AUTH.registerTADirect) {
+      taDirectBtn.onclick = function(e) {
+        e.preventDefault();
+        AUTH.registerTADirect();
+      };
+    }
+  });
+</script>
+
+<script>
+(function() {
+  console.log('[App] Initializing with cache busting version v10');
+  
+  const getBasePath = function() {
+    const pathname = window.location.pathname;
+    if (pathname !== '/' && !pathname.endsWith('/index.html')) {
+      const match = pathname.match(/^(.+?)(\/index\.html|\/)$/);
+      if (match && match[1]) {
+        return match[1] + '/';
+      }
+    }
+    return '/';
+  };
+  
+  const BASE_PATH = getBasePath();
+  console.log('[App] Base path:', BASE_PATH);
+  
+  // Simple Service Worker registration - NO PAGE RELOAD
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register(BASE_PATH + 'sw.js', { 
+      updateViaCache: 'none',
+      scope: BASE_PATH
+    }).then(function(registration) {
+      console.log('[App] Service Worker registered with scope:', registration.scope);
+    }).catch(function(err) {
+      console.log('[App] Service Worker registration failed:', err);
+    });
+  }
+  
+  if ('caches' in window) {
+    caches.keys().then(function(names) {
+      names.forEach(function(name) {
+        if (name.includes('ug-attendance') || name.includes('ug-static') || name.includes('ug-dynamic') || name.includes('ugqr')) {
+          caches.delete(name).then(function(deleted) {
+            if (deleted) console.log('[Cache] Deleted:', name);
+          });
+        }
+      });
+    });
+  }
+  
+  if (sessionStorage) {
+    const keepKeys = ['ugqr7_session', 'firebase_uid', 'pending_ta_invite'];
+    const keysToRemove = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i);
+      if (key && !keepKeys.includes(key)) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach(function(key) {
+      sessionStorage.removeItem(key);
+      console.log('[Session] Cleared:', key);
+    });
+  }
+  
+  // Listen for Service Worker messages to update UI without reload
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function(event) {
+      console.log('[App] Message from Service Worker:', event.data);
+      
+      if (event.data && event.data.type === 'CACHE_UPDATED') {
+        console.log('[App] Cache updated for:', event.data.url);
+        window.dispatchEvent(new CustomEvent('background-data-update', {
+          detail: { url: event.data.url, timestamp: event.data.timestamp }
+        }));
+      }
+      
+      if (event.data && event.data.type === 'SYNC_COMPLETE') {
+        console.log('[App] Background sync complete');
+        window.dispatchEvent(new CustomEvent('background-sync-complete'));
+      }
+    });
+  }
+  
+  // Listen for background updates and refresh UI data only
+  window.addEventListener('background-data-update', function() {
+    console.log('[App] Background update received - refreshing UI data only');
+    
+    if (typeof STUDENT_OVERVIEW !== 'undefined' && STUDENT_OVERVIEW.refreshOverview) {
+      STUDENT_OVERVIEW.refreshOverview();
+    }
+    if (typeof SESSION_COURSES !== 'undefined' && SESSION_COURSES.loadDashboardStats) {
+      SESSION_COURSES.loadDashboardStats();
+    }
+    if (typeof SESSION_ATTENDANCE !== 'undefined' && SESSION_ATTENDANCE.loadAllSessions) {
+      SESSION_ATTENDANCE.loadAllSessions();
+    }
+    if (typeof STUDENT_HISTORY !== 'undefined' && STUDENT_HISTORY.loadHistoryView) {
+      STUDENT_HISTORY.loadHistoryView();
+    }
+    if (typeof NOTIFICATIONS !== 'undefined' && NOTIFICATIONS.refresh) {
+      NOTIFICATIONS.refresh();
+    }
+  });
+  
+  window.addEventListener('pageshow', function(event) {
+    if (event.persisted) {
+      console.log('[App] Page restored from bfcache - NOT reloading');
+    }
+  });
+})();
+</script>
+
+
+<script>
+  // Fix for department dropdowns on lecturer signup and co-admin application
+  (function() {
+    function populateAllDeptDropdowns() {
+      if (typeof DEPARTMENTS === 'undefined') {
+        console.log('[Dept] DEPARTMENTS not ready yet');
+        return;
+      }
+      
+      // Lecturer signup dropdown
+      const lsDept = document.getElementById('ls-dept');
+      if (lsDept && lsDept.options.length <= 1) {
+        DEPARTMENTS.populateDepartmentSelect('ls-dept', '', true);
+      }
+      
+      // Co-admin application dropdown
+      const caDept = document.getElementById('ca-dept');
+      if (caDept && caDept.options.length <= 1) {
+        DEPARTMENTS.populateDepartmentSelect('ca-dept', '', true);
+      }
+    }
+    
+    // Run when DOM is ready
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', populateAllDeptDropdowns);
+    } else {
+      populateAllDeptDropdowns();
+    }
+    
+    // Watch for view changes (when navigating to different pages)
+    const observer = new MutationObserver(function(mutations) {
+      for (const mutation of mutations) {
+        if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
+          const target = mutation.target;
+          if (target.classList && target.classList.contains('active')) {
+            // When a new view becomes active, populate dropdowns
+            setTimeout(populateAllDeptDropdowns, 100);
+          }
+        }
+      }
+    });
+    
+    observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] });
+  })();
+</script>
+
+  <script>
+  // Save current view before page refresh or unload
+  window.addEventListener('beforeunload', function() {
+    const activeView = document.querySelector('.view.active');
+    if (activeView && activeView.id) {
+      const viewName = activeView.id.replace('view-', '');
+      sessionStorage.setItem('current_view', viewName);
+      console.log('[App] Saved view before unload:', viewName);
+    }
+  });
+  
+  // Also save when hash changes
+  window.addEventListener('hashchange', function() {
+    const hash = window.location.hash.replace('#', '');
+    if (hash && hash !== '') {
+      sessionStorage.setItem('current_view', hash);
+      console.log('[App] Saved view on hash change:', hash);
+    }
+  });
+</script>
+
+<!-- Footer -->
+<footer id="main-footer" style="text-align: center; padding: 20px; font-size: 12px; color: #999; border-top: 1px solid var(--border); margin-top: 40px; background: var(--surface); display: none;">
+  <div style="margin-bottom: 8px;">
+    <a href="terms.html" style="color: #003087; text-decoration: none; margin: 0 8px;">Terms of Service</a> | 
+    <a href="privacy.html" style="color: #003087; text-decoration: none; margin: 0 8px;">Privacy Policy</a> | 
+    <a href="guide.html" style="color: #003087; text-decoration: none; margin: 0 8px;">User Guide</a> | 
+    <span style="margin: 0 8px;">© <span id="copyright-year"></span> University of Ghana</span>
+  </div>
+  <div style="font-size: 10px;">
+    UG QR Attendance System - Version 10.0
+  </div>
+</footer>
+
+<script>
+  // Wait for page to fully load before showing footer
+  window.addEventListener('load', function() {
+    const footer = document.getElementById('main-footer');
+    if (footer) {
+      footer.style.display = 'block';
+    }
+  });
+  
+  document.getElementById('copyright-year').textContent = new Date().getFullYear();
+</script>
+
+<script>
+  // Fade in footer after page loads
+  window.addEventListener('load', function() {
+    const footer = document.getElementById('main-footer');
+    if (footer) {
+      footer.style.opacity = '1';
+    }
+  });
+  document.getElementById('copyright-year').textContent = new Date().getFullYear();
+</script>
+
+<script>
+  // Set copyright year dynamically
+  document.getElementById('copyright-year').textContent = new Date().getFullYear();
+</script>
+
+
+  <script>
+  // Fix admin hard refresh - restore last viewed tab
+  (function() {
+    // Save current admin tab when it changes
+    function saveAdminTab() {
+      if (typeof SADM !== 'undefined' && SADM.currentTab) {
+        sessionStorage.setItem('sadmin_current_tab', SADM.currentTab);
+      }
+      if (typeof CADM !== 'undefined' && CADM.currentTab) {
+        sessionStorage.setItem('cadmin_current_tab', CADM.currentTab);
+      }
+    }
+    
+    // Restore admin tab after refresh
+    function restoreAdminTab() {
+      const savedSadminTab = sessionStorage.getItem('sadmin_current_tab');
+      const savedCadminTab = sessionStorage.getItem('cadmin_current_tab');
+      const currentView = sessionStorage.getItem('current_view');
+      
+      if (currentView === 'sadmin' && savedSadminTab && typeof SADM !== 'undefined' && SADM.tab) {
+        setTimeout(function() {
+          console.log('[HardRefresh] Restoring admin tab:', savedSadminTab);
+          SADM.tab(savedSadminTab);
+        }, 500);
+      }
+      
+      if (currentView === 'cadmin' && savedCadminTab && typeof CADM !== 'undefined' && CADM.tab) {
+        setTimeout(function() {
+          console.log('[HardRefresh] Restoring co-admin tab:', savedCadminTab);
+          CADM.tab(savedCadminTab);
+        }, 500);
+      }
+    }
+    
+    // Intercept tab switches to save them
+    if (typeof SADM !== 'undefined' && SADM.tab) {
+      const originalTab = SADM.tab;
+      SADM.tab = function(name) {
+        sessionStorage.setItem('sadmin_current_tab', name);
+        sessionStorage.setItem('current_view', 'sadmin');
+        return originalTab(name);
+      };
+    }
+    
+    if (typeof CADM !== 'undefined' && CADM.tab) {
+      const originalTab = CADM.tab;
+      CADM.tab = function(name) {
+        sessionStorage.setItem('cadmin_current_tab', name);
+        sessionStorage.setItem('current_view', 'cadmin');
+        return originalTab(name);
+      };
+    }
+    
+    // Save view before page unload
+    window.addEventListener('beforeunload', function() {
+      const activeView = document.querySelector('.view.active');
+      if (activeView && activeView.id) {
+        const viewName = activeView.id.replace('view-', '');
+        sessionStorage.setItem('current_view', viewName);
+      }
+      saveAdminTab();
+    });
+    
+    // Restore after page load
+    window.addEventListener('load', restoreAdminTab);
+  })();
+</script>
+  
+
+</body>
+</html>
